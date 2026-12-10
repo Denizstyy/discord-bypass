@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Discord Erişim</string>
+    <string name="channel_name">Bağlantı durumu</string>
+    <string name="start">Başlat</string>
+    <string name="stop">Durdur</string>
+    <string name="state_on">Açık</string>
+    <string name="state_off">Kapalı</string>
+    <string name="state_error">Hata</string>
+    <string name="state_off_detail">Başlat\'a dokunun. Android bir kez VPN izni ister.</string>
+    <string name="open_discord">Discord\'u aç</string>
+    <string name="chrome_label">Chrome için de aç (discord.com/app)</string>
+    <string name="restart_hint">Değişiklik için Durdur ve yeniden Başlat.</string>
+    <string name="no_discord">Discord yüklü değil.</string>
+    <string name="vpn_denied">VPN izni olmadan çalışamaz.</string>
+    <string name="how_title">Nasıl çalışır?</string>
+    <string name="how_body">Uygulama telefonunuzda küçük bir proxy çalıştırır ve yalnızca Discord\'u (isterseniz Chrome\'u) ona yönlendirir. Proxy alan adlarını şifreli DNS ile çözer ve bağlantının ilk TLS paketini parçalara böler. Trafiğiniz başka bir sunucuya gitmez, IP adresiniz değişmez.\n\nAndroid bunu bir VPN olarak gösterir; anahtar simgesi bu yüzden çıkar.</string>
+    <string name="notes_title">Bilmeniz gerekenler</string>
+    <string name="notes_body">• Başlattıktan sonra Discord açıksa tamamen kapatıp yeniden açın.\n• Sesli sohbet UDP kullanır ve bu yöntemle çalışmaz; yalnızca mesajlar, resimler ve bildirimler.\n• Aynı anda başka bir VPN açılamaz.\n• Wi-Fi\'da da mobil veride de çalışır.</string>
+</resources>

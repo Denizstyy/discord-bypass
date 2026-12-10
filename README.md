@@ -21,6 +21,22 @@ Türkiye'deki Discord engelini VPN kullanmadan aşan küçük bir yerel proxy.
 python3 discord_bypass.py --discord
 ```
 
+## Android (10 ve üzeri)
+`android/` klasöründe Kotlin ile yazılmış bir uygulama var. Aynı yöntemi (DoH + ClientHello parçalama) telefonda uygular.
+Wi-Fi'da da mobil veride de çalışır, root gerektirmez.
+
+**APK'yı almak:** Depoya her push'ta GitHub Actions APK'yı derler (Actions → "Android APK" → Artifacts).
+`v1.0` gibi bir etiket atınca APK, Releases sayfasına da eklenir.
+
+**Kendiniz derlemek:** `android/` klasörünü Android Studio ile açıp Run deyin ya da:
+```
+cd android && ./gradlew assembleDebug
+```
+
+**Nasıl çalışır:** Uygulama telefonda yerel bir proxy açar. Android'in VPN arayüzünü yalnızca
+Discord'a (isteğe bağlı Chrome'a) bu proxy'yi tanıtmak için kullanır. Trafik başka bir sunucuya gitmez.
+Discord'u uygulama başlatıldıktan sonra tamamen kapatıp yeniden açın.
+
 ## Notlar
 - **Sesli sohbet** UDP kullanır ve bu proxy'den geçmez. Mesajlaşma çalışıp ses çalışmıyorsa
   ses bölgesi ayarını değiştirin veya bunun yerine GoodbyeDPI/zapret gibi sistem geneli araçları kullanın.
