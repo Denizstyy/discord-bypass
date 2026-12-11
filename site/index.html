@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Discord Erişim Aracı</title>
-<meta name="claude:search" content="Açık kaynaklı bir Python aracının tanıtım sitesi: şifreli DNS ve TLS ClientHello parçalama ile DNS ve SNI engelini aşan yerel proxy. Ziyaretçi aracın nasıl çalıştığını bir paket şemasında görür, Windows, macOS, Linux ve tarayıcı için kurulum komutlarını kopyalar, sık sorulan soruları okur. Beyaz zemin, sarı vurgu ve koyu mürekkeple sade bir proje ana sayfası.">
+<meta name="claude:search" content="Açık kaynaklı bir Python aracı ve Android uygulamasının tanıtım sitesi: şifreli DNS ve TLS ClientHello parçalama ile DNS ve SNI engelini aşan yerel proxy. Ziyaretçi aracın nasıl çalıştığını bir paket şemasında görür, Windows, macOS, Linux ve tarayıcı için kurulum komutlarını kopyalar, sık sorulan soruları okur. Beyaz zemin, sarı vurgu ve koyu mürekkeple sade bir proje ana sayfası.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -93,9 +93,9 @@ code{overflow-wrap:anywhere}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
             İndir (.zip)
           </a>
-          <a class="btn sec" href="https://github.com/Denizstyy/discord-bypass">Kaynak kod</a>
+          <a class="btn sec" href="https://github.com/Denizstyy/discord-bypass/releases/latest/download/DiscordErisim.apk">Android (.apk)</a>
         </div>
-        <div class="facts"><span><b>Python 3.8+</b></span><span>Ek kütüphane yok</span><span>Tek dosya, ~270 satır</span></div>
+        <div class="facts"><span><b>Python 3.8+</b></span><span>Ek kütüphane yok</span><span>Windows, macOS, Linux, Android 10+</span></div>
       </div>
     </div>
     <div class="diag" id="diag" role="img" aria-label="Şema: bilgisayardaki proxy, discord.com adını içeren TLS paketini parçalara böler; parçalar operatör filtresinden geçip Discord sunucusuna ulaşır."><svg id="dsvg"></svg></div>
@@ -160,6 +160,7 @@ code{overflow-wrap:anywhere}
     <div class="tabs" role="tablist">
       <button role="tab" id="t-win" aria-controls="p-win" aria-selected="true">Windows</button>
       <button role="tab" id="t-nix" aria-controls="p-nix" aria-selected="false">macOS / Linux</button>
+      <button role="tab" id="t-and" aria-controls="p-and" aria-selected="false">Android</button>
       <button role="tab" id="t-web" aria-controls="p-web" aria-selected="false">Tarayıcı</button>
     </div>
 
@@ -189,6 +190,18 @@ chmod +x discord_baslat.sh
 cd discord-bypass
 chmod +x discord_baslat.sh
 ./discord_baslat.sh</pre></div>
+    </div>
+
+    <div class="pane" id="p-and" role="tabpanel" aria-labelledby="t-and" hidden>
+      <ol class="steps">
+        <li><div><b><a href="https://github.com/Denizstyy/discord-bypass/releases/latest/download/DiscordErisim.apk">DiscordErisim.apk</a> dosyasını indirin</b> ve açın. Android, bilinmeyen kaynaklardan yükleme izni ister.</div></li>
+        <li><div><b>Başlat'a dokunun</b> ve VPN iznini onaylayın. Trafik başka bir sunucuya gitmez; VPN yalnızca Discord'u telefondaki proxy'ye yönlendirmek için kullanılır.</div></li>
+        <li><div><b>Discord'u tamamen kapatıp yeniden açın.</b> Wi-Fi'da da mobil veride de çalışır, root gerekmez.</div></li>
+      </ol>
+      <div class="term"><div class="bar"><span>Kaynaktan derlemek</span><button type="button" data-copy="cd android && ./gradlew assembleDebug">Kopyala</button></div><pre><span class="c"># Android Studio ile android/ klasörünü açın ya da:</span>
+cd android
+./gradlew assembleDebug
+<span class="o">app/build/outputs/apk/debug/app-debug.apk</span></pre></div>
     </div>
 
     <div class="pane" id="p-web" role="tabpanel" aria-labelledby="t-web" hidden>
@@ -273,7 +286,8 @@ chrome --proxy-server="http://127.0.0.1:8881" https://discord.com/app
   });
   tabs.forEach(b => b.addEventListener('click', () => show(b)));
   const ua = navigator.userAgent;
-  if (/Mac|Linux/.test(ua) && !/Android|iPhone|iPad/.test(ua)) show(document.getElementById('t-nix'));
+  if (/Android/.test(ua)) show(document.getElementById('t-and'));
+  else if (/Mac|Linux/.test(ua) && !/iPhone|iPad/.test(ua)) show(document.getElementById('t-nix'));
 
   // Kopyala düğmeleri
   document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
