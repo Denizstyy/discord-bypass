@@ -29,4 +29,20 @@
     <string name="how_body">Normal bir VPN gibi açılır, ama trafiğiniz başka bir sunucuya gitmez: her şey telefonunuzun içinde işlenip doğrudan internete çıkar. IP adresiniz değişmez, hızınız düşmez.\n\n• DNS sorguları operatöre değil şifreli DNS\'e (Cloudflare, Google, Quad9) gider.\n• HTTPS bağlantılarının ilk paketi parçalanır; operatörün filtresi sitenin adını göremez.\n• Sesli sohbet ve diğer UDP trafiği olduğu gibi iletilir.</string>
     <string name="notes_title">Bilmeniz gerekenler</string>
     <string name="notes_body">• Başlattıktan sonra açık uygulamaları (ör. Discord) bir kez kapatıp açın.\n• Bildirim panelindeki \"Erişim\" kutucuğuyla tek dokunuşla açıp kapatabilirsiniz.\n• Telefon ayarlarındaki \"Her zaman açık VPN\" ile otomatik başlatabilirsiniz.\n• Aynı anda başka bir VPN açılamaz.</string>
+    <string name="diag_open">Bağlantı testi ve yöntem</string>
+    <string name="diag_title">Bağlantı testi</string>
+    <string name="diag_intro">Bir sitenin neden açılmadığını ölçer: DNS mi, IP mi, yoksa DPI mı engelliyor? Her parçalama yöntemini sırayla dener. VPN açık ya da kapalıyken çalıştırabilirsiniz.</string>
+    <string name="diag_hint">site adresi (ör. roblox.com)</string>
+    <string name="diag_run">Testi başlat</string>
+    <string name="diag_running">Test başlıyor…</string>
+    <string name="diag_empty">Sonuçlar burada görünecek.</string>
+    <string name="diag_copy">Sonucu kopyala</string>
+    <string name="diag_copied">Kopyalandı</string>
+    <string name="diag_bad_host">Geçerli bir site adı yazın</string>
+    <string name="diag_saved">Yöntem: %1$s</string>
+    <string name="diag_strategy_title">Parçalama yöntemi</string>
+    <string name="st_tls">TLS kaydı bölme (varsayılan)</string>
+    <string name="st_tcp">TCP segmenti bölme</string>
+    <string name="st_mixed">Karma (en agresif)</string>
+    <string name="st_none">Parçalama yok (yalnızca şifreli DNS)</string>
 </resources>

@@ -74,6 +74,10 @@ class MainActivity : Activity() {
             else Toast.makeText(this, R.string.no_discord, Toast.LENGTH_LONG).show()
         }
 
+        findViewById<Button>(R.id.open_diag).setOnClickListener {
+            startActivity(Intent(this, DiagnosticsActivity::class.java))
+        }
+
         if (intent?.getBooleanExtra(EXTRA_AUTOSTART, false) == true) requestStart()
     }
 

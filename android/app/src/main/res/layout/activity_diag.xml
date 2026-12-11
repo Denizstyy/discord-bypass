@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/diag_title"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/diag_intro"
+            android:textColor="@color/muted"
+            android:textSize="15sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/diag_roblox"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/btn_outline"
+                android:stateListAnimator="@null"
+                android:text="roblox.com"
+                android:textAllCaps="false"
+                android:textColor="@color/ink"
+                android:textStyle="bold" />
+
+            <Space
+                android:layout_width="10dp"
+                android:layout_height="1dp" />
+
+            <Button
+                android:id="@+id/diag_discord"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/btn_outline"
+                android:stateListAnimator="@null"
+                android:text="discord.com"
+                android:textAllCaps="false"
+                android:textColor="@color/ink"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/diag_host"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:hint="@string/diag_hint"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:singleLine="true"
+            android:text="roblox.com"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/diag_run"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/btn_main"
+            android:stateListAnimator="@null"
+            android:text="@string/diag_run"
+            android:textAllCaps="false"
+            android:textColor="@color/btn_text"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/diag_output"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/panel"
+            android:fontFamily="monospace"
+            android:lineSpacingMultiplier="1.15"
+            android:minHeight="120dp"
+            android:padding="16dp"
+            android:text="@string/diag_empty"
+            android:textIsSelectable="true"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/diag_copy"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_outline"
+            android:stateListAnimator="@null"
+            android:text="@string/diag_copy"
+            android:textAllCaps="false"
+            android:textColor="@color/ink"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/diag_strategy_title"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/diag_strategy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <RadioButton android:id="@+id/st_tls" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/st_tls" android:textSize="15sp" />
+            <RadioButton android:id="@+id/st_tcp" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/st_tcp" android:textSize="15sp" />
+            <RadioButton android:id="@+id/st_mixed" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/st_mixed" android:textSize="15sp" />
+            <RadioButton android:id="@+id/st_none" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/st_none" android:textSize="15sp" />
+        </RadioGroup>
+    </LinearLayout>
+</ScrollView>

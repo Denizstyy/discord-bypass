@@ -97,7 +97,8 @@ class BypassVpnService : VpnService() {
 
     private fun startTunnel() {
         try {
-            val s = SocksServer(protectTcp = { protect(it) }, protectUdp = { protect(it) })
+            val app = applicationContext
+            val s = SocksServer(protectTcp = { protect(it) }, protectUdp = { protect(it) }, strategy = { Prefs.strategy(app) })
             val port = s.start(1080)
             socks = s
 

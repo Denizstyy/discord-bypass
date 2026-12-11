@@ -29,6 +29,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".DiagnosticsActivity"
+            android:exported="false"
+            android:label="@string/diag_title"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".BypassVpnService"
             android:exported="false"

@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicReference
  *    adının ortasından parçalanarak gönderilir (DPI alan adını göremez).
  *  - UDP 53 (DNS): sorgu olduğu gibi şifreli DNS'e (DoH) iletilir, operatör DNS'i
  *    hiç kullanılmaz.
- *  - Diğer UDP (sesli sohbet, oyunlar, QUIC): hedefe VPN dışından iletilir.
+ *  - UDP 443 (QUIC) atılır: uygulamalar TCP'ye düşer, orada SNI parçalanabilir.
+ *  - Diğer UDP (sesli sohbet, oyunlar): hedefe VPN dışından iletilir.
  *
  * [protect]: giden soketleri VPN'in dışında tutar (VpnService.protect).
  * [dial] / [udpTarget] / [dns]: testlerde gerçek ağ yerine sahte uçlar vermek için.
@@ -38,7 +39,9 @@ class SocksServer(
     private val dns: (ByteArray) -> ByteArray? = { Doh.forward(it) },
     private val dial: (InetSocketAddress) -> InetSocketAddress = { it },
     private val udpTarget: (InetSocketAddress) -> InetSocketAddress = { it },
-    private val fragment: Boolean = true,
+    private val strategy: () -> Strategy = { Strategy.DEFAULT },
+    /** UDP 443'ü (QUIC) düşür: uygulamalar parçalayabildiğimiz TCP'ye geçer. */
+    private val blockQuic: Boolean = true,
 ) {
     private var server: ServerSocket? = null
     private var pool: ExecutorService? = null
@@ -51,7 +54,7 @@ class SocksServer(
         var last: Exception? = null
         for (p in preferredPort until preferredPort + attempts) {
             try {
-                server = ServerSocket(p, 256, InetAddress.getByName("127.0.0.1")); port = p; break
+                server = ServerSocket(p, 256, InetAddress.getByName("127.0.0.1")).also { port = it.localPort }; break
             } catch (e: Exception) { last = e }
         }
         val ss = server ?: throw IllegalStateException("Port açılamadı", last)
@@ -143,7 +146,7 @@ class SocksServer(
             }
             if (n < 0) return
             if (n > 0) {
-                val pieces = if (fragment) TlsFragment.split(buf, n, Sni.parse(buf, n) ?: host) else listOf(buf.copyOf(n))
+                val pieces = TlsFragment.plan(buf, n, Sni.parse(buf, n) ?: host, strategy())
                 for (piece in pieces) {
                     uOut.write(piece); uOut.flush()
                     if (pieces.size > 1) Thread.sleep(3)
@@ -203,6 +206,7 @@ class SocksServer(
                             }
                             continue
                         }
+                        if (blockQuic && h.port == 443) continue // QUIC: SNI'yi parçalayamayız, TCP'ye düşsün
                         val key = InetSocketAddress(dst, h.port)
                         val s = upstreams[key] ?: openUpstream(key, relay, upstreams) { client.get() } ?: continue
                         s.send(DatagramPacket(payload, payload.size))
