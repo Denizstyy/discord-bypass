@@ -23,7 +23,7 @@ python3 discord_bypass.py --discord
 
 ## Android (10 ve üzeri)
 `android/` klasöründe Kotlin ile yazılmış bir uygulama var. Aynı yöntemi (DoH + ClientHello parçalama) telefonda uygular.
-Wi-Fi'da da mobil veride de çalışır, root gerektirmez.
+Tüm telefona şifreli DNS ve engel aşma uygular. Wi-Fi'da da mobil veride de çalışır, root gerektirmez.
 
 **APK'yı almak:** Depoya her push'ta GitHub Actions APK'yı derler (Actions → "Android APK" → Artifacts).
 `v1.0` gibi bir etiket atınca APK, Releases sayfasına da eklenir.
@@ -33,12 +33,17 @@ Wi-Fi'da da mobil veride de çalışır, root gerektirmez.
 cd android && ./gradlew assembleDebug
 ```
 
-**Nasıl çalışır:** Uygulama telefonda yerel bir proxy açar. Android'in VPN arayüzünü yalnızca
-Discord'a (isteğe bağlı Chrome'a) bu proxy'yi tanıtmak için kullanır. Trafik başka bir sunucuya gitmez.
-Discord'u uygulama başlatıldıktan sonra tamamen kapatıp yeniden açın.
+**Nasıl çalışır (2.0):** Normal bir VPN gibi açılır ama trafik başka bir sunucuya gitmez.
+VPN arayüzünü [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) (git alt modülü) okur ve
+her bağlantıyı uygulamanın içindeki yerel SOCKS5 sunucusuna getirir. Bu sunucu:
+- DNS sorgularını şifreli DNS'e (Cloudflare / Google / Quad9) iletir,
+- HTTPS bağlantılarının ilk paketini (TLS ClientHello) alan adının ortasından parçalar,
+- sesli sohbet gibi UDP trafiğini olduğu gibi iletir.
 
-**Sesli sohbet (deneysel):** Ses paketleri (UDP) uygulama içinde doğrudan iletilir.
-Operatör ses sunucularını da engelliyorsa ses çalışmayabilir.
+Kapsam uygulamadan seçilir: **tüm telefon** (varsayılan) ya da **yalnızca Discord**.
+Bildirim panelindeki "Erişim" kutucuğuyla açılıp kapatılabilir; "Her zaman açık VPN" desteklenir.
+
+Repoyu klonlarken alt modülleri de alın: `git clone --recursive …` (ya da `git submodule update --init --recursive`).
 
 ## Notlar
 - **Sesli sohbet** UDP kullanır ve bu proxy'den geçmez. Mesajlaşma çalışıp ses çalışmıyorsa

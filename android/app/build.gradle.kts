@@ -9,16 +9,35 @@ android {
 
     defaultConfig {
         applicationId = "io.github.denizstyy.discorderisim"
-        minSdk = 29 // VpnService.Builder.setHttpProxy Android 10 gerektirir
+        minSdk = 29 // Android 10+
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+        externalNativeBuild {
+            ndkBuild {
+                // Yerel kütüphane JNI'yi bu sınıfa bağlar: TProxyService.kt
+                arguments += listOf(
+                    "APP_CFLAGS+=-DPKGNAME=io/github/denizstyy/discorderisim -DCLSNAME=TProxyService -ffile-prefix-map=${rootDir}=.",
+                    "APP_LDFLAGS+=-Wl,--build-id=none",
+                )
+            }
+        }
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/Android.mk")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // İmzalama anahtarı yoksa hata vermesin diye release de debug anahtarıyla imzalanır.
             // Play Store'a koymak isterseniz kendi anahtarınızı tanımlayın.
             signingConfig = signingConfigs.getByName("debug")
@@ -34,4 +53,4 @@ android {
     }
 }
 
-// Ek kütüphane yok: yalnızca Android platformu ve Kotlin standart kütüphanesi.
+// Ek Java/Kotlin kütüphanesi yok. Yerel kütüphane: hev-socks5-tunnel (src/main/jni, git alt modülü).

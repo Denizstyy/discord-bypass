@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Discord Erişim</string>
+    <string name="tile_label">Erişim</string>
     <string name="channel_name">Bağlantı durumu</string>
     <string name="start">Başlat</string>
     <string name="stop">Durdur</string>
@@ -8,13 +9,24 @@
     <string name="state_off">Kapalı</string>
     <string name="state_error">Hata</string>
     <string name="state_off_detail">Başlat\'a dokunun. Android bir kez VPN izni ister.</string>
+    <string name="starting">Başlatılıyor…</string>
+    <string name="stopped">Durduruldu</string>
+    <string name="revoked">Başka bir VPN devreye girdiği için durdu</string>
+    <string name="scope_all">Tüm telefon: şifreli DNS + engel aşma</string>
+    <string name="scope_discord">Yalnızca Discord: şifreli DNS + engel aşma</string>
+    <string name="notif_on">Açık · %1$s</string>
+    <string name="traffic_fmt">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="tunnel_failed">Tünel başlatılamadı.</string>
+    <string name="start_failed">Başlatılamadı: %1$s</string>
     <string name="open_discord">Discord\'u aç</string>
-    <string name="chrome_label">Chrome için de aç (discord.com/app)</string>
-    <string name="restart_hint">Değişiklik için Durdur ve yeniden Başlat.</string>
     <string name="no_discord">Discord yüklü değil.</string>
+    <string name="no_discord_install">Discord yüklü değil. \"Tüm telefon\" seçeneğini kullanın ya da önce Discord\'u kurun.</string>
     <string name="vpn_denied">VPN izni olmadan çalışamaz.</string>
+    <string name="scope_title">Kapsam</string>
+    <string name="mode_all">Tüm telefon (önerilen)</string>
+    <string name="mode_discord">Yalnızca Discord</string>
     <string name="how_title">Nasıl çalışır?</string>
-    <string name="how_body">Uygulama telefonunuzda küçük bir proxy çalıştırır ve yalnızca Discord\'u (isterseniz Chrome\'u) ona yönlendirir. Proxy alan adlarını şifreli DNS ile çözer ve bağlantının ilk TLS paketini parçalara böler. Trafiğiniz başka bir sunucuya gitmez, IP adresiniz değişmez.\n\nAndroid bunu bir VPN olarak gösterir; anahtar simgesi bu yüzden çıkar.</string>
+    <string name="how_body">Normal bir VPN gibi açılır, ama trafiğiniz başka bir sunucuya gitmez: her şey telefonunuzun içinde işlenip doğrudan internete çıkar. IP adresiniz değişmez, hızınız düşmez.\n\n• DNS sorguları operatöre değil şifreli DNS\'e (Cloudflare, Google, Quad9) gider.\n• HTTPS bağlantılarının ilk paketi parçalanır; operatörün filtresi sitenin adını göremez.\n• Sesli sohbet ve diğer UDP trafiği olduğu gibi iletilir.</string>
     <string name="notes_title">Bilmeniz gerekenler</string>
-    <string name="notes_body">• Başlattıktan sonra Discord açıksa tamamen kapatıp yeniden açın.\n• Sesli sohbet deneyseldir: ses paketleri (UDP) doğrudan iletilir. Operatör ses sunucularını da engelliyorsa çalışmayabilir.\n• Aynı anda başka bir VPN açılamaz.\n• Wi-Fi\'da da mobil veride de çalışır.</string>
+    <string name="notes_body">• Başlattıktan sonra açık uygulamaları (ör. Discord) bir kez kapatıp açın.\n• Bildirim panelindeki \"Erişim\" kutucuğuyla tek dokunuşla açıp kapatabilirsiniz.\n• Telefon ayarlarındaki \"Her zaman açık VPN\" ile otomatik başlatabilirsiniz.\n• Aynı anda başka bir VPN açılamaz.</string>
 </resources>

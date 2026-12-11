@@ -72,6 +72,16 @@
                 android:textColor="@color/muted"
                 android:textSize="15sp" />
 
+            <TextView
+                android:id="@+id/traffic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/muted"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/toggle"
                 android:layout_width="match_parent"
@@ -100,14 +110,36 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <CheckBox
-            android:id="@+id/chrome"
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:minHeight="48dp"
-            android:text="@string/chrome_label"
-            android:textSize="15sp" />
+            android:layout_marginTop="24dp"
+            android:text="@string/scope_title"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/mode_all"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/mode_all"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/mode_discord"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/mode_discord"
+                android:textSize="15sp" />
+        </RadioGroup>
 
         <TextView
             android:layout_width="match_parent"

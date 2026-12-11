@@ -5,7 +5,6 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.URI
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -50,15 +49,42 @@ object Doh {
         return ip
     }
 
-    private fun query(server: String, host: String): Pair<String, Int>? {
-        val q = Base64.getUrlEncoder().withoutPadding().encodeToString(buildQuery(host))
-        val conn = URI("$server?dns=$q").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
+    private fun query(server: String, host: String): Pair<String, Int>? =
+        post(server, buildQuery(host))?.let { parseAnswer(it) }
+
+    /**
+     * Ham DNS sorgusunu (UDP 53'ten gelen paketin yükü) şifreli DNS'e iletir ve
+     * ham yanıtı döndürür. Sorgu kimliği korunur, her kayıt türü desteklenir.
+     * Son başarılı sunucu önce denenir.
+     */
+    fun forward(query: ByteArray): ByteArray? {
+        val first = preferred
+        val order = listOf(first) + SERVERS.filter { it != first }
+        for (server in order) {
+            val r = try { post(server, query) } catch (e: Exception) { null }
+            if (r != null && r.size >= 12) { preferred = server; return r }
+        }
+        return null
+    }
+
+    @Volatile private var preferred = SERVERS[0]
+
+    fun resolveAddress(host: String): InetAddress? =
+        resolve(host)?.let { try { InetAddress.getByName(it) } catch (e: Exception) { null } }
+
+    private fun post(server: String, body: ByteArray): ByteArray? {
+        val conn = URI(server).toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
             conn.connectTimeout = 4000
             conn.readTimeout = 4000
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("content-type", "application/dns-message")
             conn.setRequestProperty("accept", "application/dns-message")
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { it.write(body) }
             if (conn.responseCode != 200) return null
-            return parseAnswer(conn.inputStream.readBytes())
+            return conn.inputStream.use { it.readBytes() }
         } finally {
             conn.disconnect()
         }

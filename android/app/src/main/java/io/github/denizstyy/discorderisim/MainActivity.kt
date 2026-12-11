@@ -7,49 +7,65 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.Button
-import android.widget.CheckBox
+import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    private val reqVpn = 10
+    companion object {
+        const val EXTRA_AUTOSTART = "autostart"
+        private const val REQ_VPN = 10
+    }
+
     private lateinit var status: TextView
     private lateinit var detail: TextView
+    private lateinit var traffic: TextView
     private lateinit var toggle: Button
-    private lateinit var chrome: CheckBox
+    private lateinit var modeAll: RadioButton
+    private lateinit var modeDiscord: RadioButton
     private lateinit var openDiscord: Button
     private lateinit var dot: View
+
+    private val ticker = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() { renderTraffic(); ticker.postDelayed(this, 1000) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         status = findViewById(R.id.status)
         detail = findViewById(R.id.detail)
+        traffic = findViewById(R.id.traffic)
         toggle = findViewById(R.id.toggle)
-        chrome = findViewById(R.id.chrome)
+        modeAll = findViewById(R.id.mode_all)
+        modeDiscord = findViewById(R.id.mode_discord)
         openDiscord = findViewById(R.id.open_discord)
         dot = findViewById(R.id.dot)
 
-        chrome.isChecked = Prefs.includeChrome(this)
-        chrome.setOnCheckedChangeListener { _, on ->
-            Prefs.setIncludeChrome(this, on)
-            if (BypassVpnService.state == VpnState.RUNNING) {
-                Toast.makeText(this, R.string.restart_hint, Toast.LENGTH_LONG).show()
+        val only = Prefs.onlyDiscord(this)
+        modeAll.isChecked = !only
+        modeDiscord.isChecked = only
+        val onMode = { onlyDiscord: Boolean ->
+            if (onlyDiscord != Prefs.onlyDiscord(this)) {
+                Prefs.setOnlyDiscord(this, onlyDiscord)
+                if (BypassVpnService.state == VpnState.RUNNING) {
+                    // Yeni kapsamla yeniden başlat
+                    BypassVpnService.stop(this)
+                    ticker.postDelayed({ BypassVpnService.start(this) }, 600)
+                }
             }
         }
+        modeAll.setOnClickListener { onMode(false) }
+        modeDiscord.setOnClickListener { onMode(true) }
 
         toggle.setOnClickListener {
-            if (BypassVpnService.state == VpnState.RUNNING) {
-                BypassVpnService.stop(this)
-            } else {
-                askNotificationsOnce()
-                val consent = VpnService.prepare(this)
-                if (consent != null) startActivityForResult(consent, reqVpn)
-                else onActivityResult(reqVpn, RESULT_OK, null)
-            }
+            if (BypassVpnService.state == VpnState.RUNNING) BypassVpnService.stop(this) else requestStart()
         }
 
         openDiscord.setOnClickListener {
@@ -57,23 +73,34 @@ class MainActivity : Activity() {
             if (i != null) startActivity(i)
             else Toast.makeText(this, R.string.no_discord, Toast.LENGTH_LONG).show()
         }
+
+        if (intent?.getBooleanExtra(EXTRA_AUTOSTART, false) == true) requestStart()
+    }
+
+    private fun requestStart() {
+        askNotificationsOnce()
+        val consent = VpnService.prepare(this)
+        if (consent != null) startActivityForResult(consent, REQ_VPN)
+        else BypassVpnService.start(this)
     }
 
     override fun onStart() {
         super.onStart()
         BypassVpnService.listener = { render() }
         render()
+        ticker.post(tick)
     }
 
     override fun onStop() {
         BypassVpnService.listener = null
+        ticker.removeCallbacks(tick)
         super.onStop()
     }
 
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == reqVpn) {
+        if (requestCode == REQ_VPN) {
             if (resultCode == RESULT_OK) BypassVpnService.start(this)
             else Toast.makeText(this, R.string.vpn_denied, Toast.LENGTH_LONG).show()
         }
@@ -95,6 +122,24 @@ class MainActivity : Activity() {
         dot.isActivated = running
         dot.isSelected = s == VpnState.ERROR
         openDiscord.visibility = if (running) View.VISIBLE else View.GONE
+        renderTraffic()
+    }
+
+    private fun renderTraffic() {
+        val t = BypassVpnService.traffic()
+        if (t == null) { traffic.visibility = View.GONE; return }
+        traffic.visibility = View.VISIBLE
+        val secs = (System.currentTimeMillis() - BypassVpnService.startedAt) / 1000
+        val time = if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60)
+        else "%02d:%02d".format(secs / 60, secs % 60)
+        traffic.text = getString(R.string.traffic_fmt, time, size(t.first), size(t.second))
+    }
+
+    private fun size(b: Long): String = when {
+        b >= 1L shl 30 -> "%.2f GB".format(b / (1L shl 30).toDouble())
+        b >= 1L shl 20 -> "%.1f MB".format(b / (1L shl 20).toDouble())
+        b >= 1L shl 10 -> "%.0f KB".format(b / 1024.0)
+        else -> "$b B"
     }
 
     private fun askNotificationsOnce() {

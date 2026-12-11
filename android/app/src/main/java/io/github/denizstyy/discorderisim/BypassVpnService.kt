@@ -9,43 +9,47 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
-import android.net.ProxyInfo
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
-import java.io.FileInputStream
-import java.io.FileOutputStream
+import android.service.quicksettings.TileService
+import android.content.ComponentName
+import java.io.File
+import java.net.Inet6Address
 
-/**
- * "VPN" yalnızca bir taşıyıcıdır: trafiği başka bir sunucuya göndermez.
- *
- * Seçilen uygulamalara (Discord, isteğe bağlı Chrome) sistem HTTP proxy'si olarak
- * telefondaki yerel ProxyServer'ı (127.0.0.1) verir. Bu uygulamalar bağlantılarını
- * proxy'ye açar; proxy DoH ile çözer ve ilk TLS paketini parçalayarak hedefe gider.
- * Proxy'nin kendi soketleri protect() ile VPN'in dışında tutulur.
- *
- * Proxy kullanmayan trafikten UDP (sesli sohbet, DNS) UdpForwarder ile gerçek ağa iletilir;
- * proxy'yi kullanmayan TCP atılır.
- */
 enum class VpnState { STOPPED, RUNNING, ERROR }
 
+/**
+ * Normal bir VPN gibi çalışır, ama trafik başka bir sunucuya gitmez:
+ *
+ *   uygulamalar → VPN arayüzü → hev-socks5-tunnel (yerel, C)
+ *               → SocksServer (yerel, 127.0.0.1) → doğrudan internet
+ *
+ * SocksServer DNS'i şifreli DNS ile cevaplar, TLS bağlantılarının ilk paketini
+ * parçalar, UDP'yi (sesli sohbet vb.) olduğu gibi iletir. Kendi soketleri
+ * protect() ile VPN'in dışında tutulur.
+ */
 class BypassVpnService : VpnService() {
 
     companion object {
         const val ACTION_START = "start"
         const val ACTION_STOP = "stop"
         const val DISCORD = "com.discord"
-        const val CHROME = "com.android.chrome"
         private const val CHANNEL = "durum"
         private const val NOTIF_ID = 1
+        private const val MTU = 8500
+        private const val TUN_V4 = "10.111.222.1"
+        private const val DNS_V4 = "10.111.222.2"
+        private const val TUN_V6 = "fd66:6f72:6b::1"
 
         @Volatile var state = VpnState.STOPPED
             private set
         @Volatile var message = ""
             private set
-        @Volatile var port = 0
+        @Volatile var startedAt = 0L
             private set
 
         /** Arayüzün dinlediği durum değişikliği; ana iş parçacığında çağrılır. */
@@ -53,114 +57,165 @@ class BypassVpnService : VpnService() {
 
         private val main = Handler(Looper.getMainLooper())
 
-        private fun set(s: VpnState, msg: String, p: Int = 0) {
-            state = s; message = msg; port = p
+        private fun set(ctx: Context, s: VpnState, msg: String) {
+            state = s; message = msg
+            startedAt = if (s == VpnState.RUNNING) System.currentTimeMillis() else 0L
             main.post { listener?.invoke() }
+            try { TileService.requestListeningState(ctx, ComponentName(ctx, VpnTile::class.java)) } catch (_: Exception) {}
         }
 
         fun start(ctx: Context) {
-            val i = Intent(ctx, BypassVpnService::class.java).setAction(ACTION_START)
-            ctx.startForegroundService(i)
+            ctx.startForegroundService(Intent(ctx, BypassVpnService::class.java).setAction(ACTION_START))
         }
 
         fun stop(ctx: Context) {
             ctx.startService(Intent(ctx, BypassVpnService::class.java).setAction(ACTION_STOP))
         }
+
+        /** [gönderilen bayt, alınan bayt] ya da null */
+        fun traffic(): Pair<Long, Long>? = if (state != VpnState.RUNNING) null else try {
+            TProxyService.TProxyGetStats()?.let { it[1] to it[3] }
+        } catch (_: Throwable) { null }
     }
 
     private var tun: ParcelFileDescriptor? = null
-    private var proxy: ProxyServer? = null
-    private var drain: Thread? = null
-    private var udp: UdpForwarder? = null
+    private var socks: SocksServer? = null
+    private var tunnelStarted = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            shutdown("Durduruldu")
-            stopForegroundCompat()
+            shutdown(getString(R.string.stopped))
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
-        goForeground("Başlatılıyor…")
+        // ACTION_START, "her zaman açık VPN" (android.net.VpnService) ya da sistemin yeniden başlatması
+        goForeground(getString(R.string.starting))
         if (tun == null) startTunnel()
         return START_STICKY
     }
 
     private fun startTunnel() {
         try {
-            val p = ProxyServer(protect = { protect(it) })
-            val boundPort = p.start(8881)
-            proxy = p
+            val s = SocksServer(protectTcp = { protect(it) }, protectUdp = { protect(it) })
+            val port = s.start(1080)
+            socks = s
 
-            val includeChrome = Prefs.includeChrome(this)
+            val config = File(filesDir, "tunnel.yml")
+            config.writeText(
+                """
+                tunnel:
+                  mtu: $MTU
+                  ipv4: $TUN_V4
+                  ipv6: '$TUN_V6'
+                socks5:
+                  port: $port
+                  address: 127.0.0.1
+                  udp: 'udp'
+                misc:
+                  task-stack-size: 81920
+                  connect-timeout: 10000
+                  tcp-read-write-timeout: 300000
+                  udp-read-write-timeout: 60000
+                  log-file: 'null'
+                  log-level: warn
+                """.trimIndent() + "\n"
+            )
+
+            val onlyDiscord = Prefs.onlyDiscord(this)
             val b = Builder()
                 .setSession(getString(R.string.app_name))
-                .addAddress("10.111.222.1", 32)
+                .setMtu(MTU)
+                .addAddress(TUN_V4, 32)
                 .addRoute("0.0.0.0", 0)
-                .setMtu(1500)
-                .setBlocking(true)
-                .setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", boundPort))
+                .addDnsServer(DNS_V4)
                 .setConfigureIntent(openAppIntent())
-
-            val apps = mutableListOf<String>()
-            for (pkg in listOfNotNull(DISCORD, if (includeChrome) CHROME else null)) {
-                try {
-                    b.addAllowedApplication(pkg); apps += pkg
-                } catch (_: PackageManager.NameNotFoundException) {
-                }
+            b.setMetered(false)
+            // IPv6'yı yalnızca bağlı olunan ağda gerçekten varsa yakala; yoksa
+            // uygulamalar IPv6 denerken takılır.
+            if (hasIpv6()) {
+                b.addAddress(TUN_V6, 128)
+                b.addRoute("::", 0)
             }
-            if (apps.isEmpty()) {
-                p.stop(); proxy = null
-                fail("Discord yüklü değil. Önce Play Store'dan Discord'u kurun.")
-                return
+            if (onlyDiscord) {
+                try {
+                    b.addAllowedApplication(DISCORD)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    s.stop(); socks = null
+                    fail(getString(R.string.no_discord_install))
+                    return
+                }
+            } else {
+                b.addDisallowedApplication(packageName) // kendi trafiğimiz (DoH) VPN'e girmesin
             }
 
             val fd = b.establish()
             if (fd == null) {
-                p.stop(); proxy = null
-                fail("VPN izni verilmedi.")
+                s.stop(); socks = null
+                fail(getString(R.string.vpn_denied))
                 return
             }
             tun = fd
 
-            // VPN arayüzüne düşen (proxy kullanmayan) paketler: UDP (sesli sohbet, DNS)
-            // gerçek ağa iletilir, geri kalanı atılır.
-            val fwd = UdpForwarder(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor), { protect(it) })
-            udp = fwd
-            drain = Thread({ fwd.run() }, "tun").apply { isDaemon = true; start() }
+            if (!TProxyService.TProxyStartService(config.absolutePath, fd.fd)) {
+                shutdown(null)
+                fail(getString(R.string.tunnel_failed))
+                return
+            }
+            tunnelStarted = true
 
-            val who = if (apps.size == 2) "Discord ve Chrome" else if (apps[0] == DISCORD) "Discord" else "Chrome"
-            set(VpnState.RUNNING, "$who için açık · 127.0.0.1:$boundPort", boundPort)
-            goForeground("$who için açık")
-        } catch (e: Exception) {
+            val scope = getString(if (onlyDiscord) R.string.scope_discord else R.string.scope_all)
+            set(this, VpnState.RUNNING, scope)
+            goForeground(getString(R.string.notif_on, scope))
+
+            // Yapılandırma hatasında tünel hemen kapanır: bir saniye sonra kontrol et
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (tun != null && !TProxyService.TProxyIsRunning()) {
+                    shutdown(null)
+                    fail(getString(R.string.tunnel_failed))
+                }
+            }, 1000)
+        } catch (e: Throwable) {
             shutdown(null)
-            fail("Başlatılamadı: ${e.message ?: e.javaClass.simpleName}")
+            fail(getString(R.string.start_failed, e.message ?: e.javaClass.simpleName))
         }
     }
 
+    private fun hasIpv6(): Boolean = try {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val lp = cm.getLinkProperties(cm.activeNetwork)
+        lp != null && lp.linkAddresses.any { la ->
+            val a = la.address
+            a is Inet6Address && !a.isLinkLocalAddress && !a.isSiteLocalAddress && !a.isLoopbackAddress
+        } && lp.routes.any { it.isDefaultRoute && it.destination.address is Inet6Address }
+    } catch (_: Exception) { false }
+
     private fun fail(msg: String) {
-        set(VpnState.ERROR, msg)
-        stopForegroundCompat()
+        set(this, VpnState.ERROR, msg)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private fun shutdown(msg: String?) {
-        udp?.stop(); udp = null
-        drain?.interrupt(); drain = null
+        if (tunnelStarted) {
+            try { TProxyService.TProxyStopService() } catch (_: Throwable) {}
+            tunnelStarted = false
+        }
         try { tun?.close() } catch (_: Exception) {}
         tun = null
-        proxy?.stop(); proxy = null
-        if (msg != null) set(VpnState.STOPPED, msg)
+        socks?.stop(); socks = null
+        if (msg != null) set(this, VpnState.STOPPED, msg)
     }
 
     override fun onRevoke() {
         // Kullanıcı başka bir VPN açtı ya da ayarlardan kapattı
-        shutdown("Başka bir VPN devreye girdiği için durdu")
-        stopForegroundCompat()
+        shutdown(getString(R.string.revoked))
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        if (tun != null || proxy != null) shutdown("Durduruldu")
+        if (tun != null || socks != null) shutdown(getString(R.string.stopped))
         super.onDestroy()
     }
 
@@ -190,10 +245,6 @@ class BypassVpnService : VpnService() {
         } else {
             startForeground(NOTIF_ID, n)
         }
-    }
-
-    private fun stopForegroundCompat() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(

@@ -6,10 +6,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Android 11+: Discord ve Chrome'un yüklü olup olmadığını görebilmek için -->
+    <!-- Android 11+: Discord'un yüklü olup olmadığını görebilmek için -->
     <queries>
         <package android:name="com.discord" />
-        <package android:name="com.android.chrome" />
     </queries>
 
     <application
@@ -40,7 +39,21 @@
             </intent-filter>
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local HTTP proxy that keeps a per-app VpnService alive" />
+                android:value="On-device VpnService: encrypted DNS and TLS fragmentation, no remote server" />
+        </service>
+
+        <service
+            android:name=".VpnTile"
+            android:exported="true"
+            android:icon="@drawable/ic_notif"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
         </service>
     </application>
 </manifest>
