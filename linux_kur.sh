@@ -9,6 +9,8 @@ DESKTOP="$APPS/discord-erisim.desktop"
 
 if [ "$1" = "--kaldir" ]; then
     rm -f "$DESKTOP" "$HOME/Masaüstü/discord-erisim.desktop" "$HOME/Desktop/discord-erisim.desktop"
+    rm -f "$HOME/.local/share/icons/hicolor/256x256/apps/discord-erisim.png" \
+          "$HOME/.local/share/icons/hicolor/scalable/apps/discord-erisim.svg"
     command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" 2>/dev/null || true
     echo "Discord Erişim menüden kaldırıldı."
     exit 0
@@ -19,15 +21,13 @@ if ! command -v python3 >/dev/null; then
     exit 1
 fi
 
-# Simge: kurulu Discord'un simgesini kullan, yoksa genel bir simge
-ICON="internet-chat"
-if command -v flatpak >/dev/null && flatpak info com.discordapp.Discord >/dev/null 2>&1; then
-    ICON="com.discordapp.Discord"
-elif [ -e /usr/share/pixmaps/discord.png ] || [ -e /usr/share/icons/hicolor/256x256/apps/discord.png ]; then
-    ICON="discord"
-elif [ -e /snap/discord/current/meta/gui/icon.png ]; then
-    ICON="/snap/discord/current/meta/gui/icon.png"
-fi
+# Simge: Android uygulamasıyla aynı logo
+ICON_DIR="$HOME/.local/share/icons/hicolor"
+mkdir -p "$ICON_DIR/256x256/apps" "$ICON_DIR/scalable/apps"
+cp "$DIR/icons/discord-erisim.png" "$ICON_DIR/256x256/apps/discord-erisim.png"
+cp "$DIR/icons/discord-erisim.svg" "$ICON_DIR/scalable/apps/discord-erisim.svg"
+command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$ICON_DIR" >/dev/null 2>&1 || true
+ICON="$ICON_DIR/256x256/apps/discord-erisim.png"
 
 mkdir -p "$APPS"
 cat > "$DESKTOP" <<EOF

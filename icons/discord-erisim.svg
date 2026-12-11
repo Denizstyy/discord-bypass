@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="18 18 72 72">
+  <!-- Android uygulamasının simgesiyle aynı (ic_launcher: sarı zemin + ic_launcher_fg) -->
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="#FFD84A"/>
+  <path fill="#101418" d="M37,44h5a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-5a4,4 0 0 1 -4,-4v-12a4,4 0 0 1 4,-4z"/>
+  <path fill="#101418" d="M54,44a4,4 0 0 1 4,4v12a4,4 0 0 1 -8,0v-12a4,4 0 0 1 4,-4z"/>
+  <path fill="#101418" d="M66,44h5a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-5a4,4 0 0 1 -4,-4v-12a4,4 0 0 1 4,-4z"/>
+</svg>
