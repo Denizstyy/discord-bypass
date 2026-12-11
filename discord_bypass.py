@@ -228,16 +228,56 @@ def find_discord():
     return None
 
 
+def notify(msg):
+    """Masaüstü bildirimi (Linux, notify-send varsa)."""
+    print(msg)
+    if platform.system() == "Linux":
+        try:
+            subprocess.Popen(["notify-send", "-a", "Discord Erişim", "Discord Erişim", msg],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            pass
+
+
 def launch_discord(port):
     exe = find_discord()
     if not exe:
-        print("[!] Discord bulunamadı. Elle şu bayrakla açın:")
-        print(f'    Discord --proxy-server="http://127.0.0.1:{port}"')
-        return
+        notify("Discord bulunamadı. Önce Discord'u kurun.")
+        print(f'    Elle açmak için: Discord --proxy-server="http://127.0.0.1:{port}"')
+        return False
     cmd = exe if isinstance(exe, list) else [exe]
     print(f"[+] Discord açılıyor: {' '.join(cmd)}")
     subprocess.Popen(cmd + [f"--proxy-server=http://127.0.0.1:{port}"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return True
+
+
+DISCORD_PROCS = ("Discord", "discord", "DiscordCanary", "DiscordPTB")
+
+
+def discord_running():
+    for name in DISCORD_PROCS:
+        try:
+            if subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0:
+                return True
+        except FileNotFoundError:
+            return True  # pgrep yoksa kapanışı izleyemeyiz, açık say
+    return False
+
+
+def kill_discord():
+    for name in DISCORD_PROCS:
+        subprocess.run(["pkill", "-x", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+async def watch_discord(server):
+    """Uygulama modu: Discord kapanınca proxy'yi de kapat."""
+    await asyncio.sleep(20)  # Discord'un açılması için süre tanı
+    while discord_running():
+        await asyncio.sleep(5)
+    print("[+] Discord kapandı, proxy durduruluyor.")
+    server.close()
 
 
 # ---------------------------------------------------------------------- main --
@@ -246,9 +286,36 @@ async def main():
     ap = argparse.ArgumentParser(description="Discord engel aşma proxy'si")
     ap.add_argument("--port", type=int, default=8881)
     ap.add_argument("--discord", action="store_true", help="Discord'u proxy ile başlat")
+    ap.add_argument("--app", action="store_true",
+                    help="Uygulama modu: Discord'u açar, Discord kapanınca proxy de kapanır")
     args = ap.parse_args()
 
-    server = await asyncio.start_server(handle_client, "127.0.0.1", args.port)
+    try:
+        server = await asyncio.start_server(handle_client, "127.0.0.1", args.port)
+    except OSError:
+        if args.app:
+            # Proxy zaten çalışıyor (ikinci tıklama): sadece Discord'u aç
+            launch_discord(args.port)
+            return
+        print(f"[!] {args.port} portu kullanımda. Program zaten açık olabilir.")
+        return
+
+    if args.app:
+        if platform.system() != "Windows":
+            kill_discord()  # proxy'siz açık Discord'u kapat
+            await asyncio.sleep(1)
+        if not launch_discord(args.port):
+            server.close()
+            return
+        notify("Engel aşma etkin, Discord açılıyor.")
+        asyncio.create_task(watch_discord(server))
+        async with server:
+            try:
+                await server.serve_forever()
+            except asyncio.CancelledError:
+                pass
+        return
+
     print(f"[+] Proxy çalışıyor: http://127.0.0.1:{args.port}")
     print("    Tarayıcıda kullanmak için HTTP/HTTPS proxy olarak bu adresi girin.")
     print("    Kapatmak için Ctrl+C.")

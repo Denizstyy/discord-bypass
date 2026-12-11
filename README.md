@@ -16,7 +16,16 @@ Türkiye'deki Discord engelini VPN kullanmadan aşan küçük bir yerel proxy.
 `python discord_bypass.py` komutunu çalıştırın, ardından tarayıcının veya sistemin proxy ayarına
 `127.0.0.1`, port `8881` girin (HTTP ve HTTPS için).
 
-## macOS / Linux
+## Linux (uygulama olarak)
+```
+git clone https://github.com/Denizstyy/discord-bypass.git ~/discord-bypass
+~/discord-bypass/linux_kur.sh
+```
+Uygulama menüsüne (ve masaüstüne) **Discord Erişim** simgesi eklenir. Tıklayınca terminal açılmadan
+engel aşma arka planda başlar ve Discord açılır; Discord kapanınca o da kendiliğinden kapanır.
+Kaldırmak için: `~/discord-bypass/linux_kur.sh --kaldir`
+
+## macOS / Linux (terminalden)
 ```
 python3 discord_bypass.py --discord
 ```
