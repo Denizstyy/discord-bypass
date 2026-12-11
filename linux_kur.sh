@@ -21,6 +21,20 @@ if ! command -v python3 >/dev/null; then
     exit 1
 fi
 
+# Arayüz için tkinter gerekli
+if ! python3 -c "import tkinter" 2>/dev/null; then
+    echo "Arayüz için python3-tk gerekiyor, kuruluyor (şifreniz istenebilir)..."
+    if command -v apt >/dev/null; then sudo apt install -y python3-tk
+    elif command -v dnf >/dev/null; then sudo dnf install -y python3-tkinter
+    elif command -v pacman >/dev/null; then sudo pacman -S --noconfirm tk
+    elif command -v zypper >/dev/null; then sudo zypper install -y python3-tk
+    fi
+    if ! python3 -c "import tkinter" 2>/dev/null; then
+        echo "python3-tk kurulamadı. Elle kurun, sonra bu betiği tekrar çalıştırın."
+        exit 1
+    fi
+fi
+
 # Simge: Android uygulamasıyla aynı logo
 ICON_DIR="$HOME/.local/share/icons/hicolor"
 mkdir -p "$ICON_DIR/256x256/apps" "$ICON_DIR/scalable/apps"
@@ -36,7 +50,7 @@ Type=Application
 Name=Discord Erişim
 GenericName=Discord (engelsiz)
 Comment=Discord'u DNS ve DPI engelini aşarak açar
-Exec=python3 "$DIR/discord_bypass.py" --app
+Exec=python3 "$DIR/discord_erisim_gui.py"
 Icon=$ICON
 Terminal=false
 Categories=Network;InstantMessaging;Chat;

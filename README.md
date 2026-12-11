@@ -21,8 +21,12 @@ Türkiye'deki Discord engelini VPN kullanmadan aşan küçük bir yerel proxy.
 git clone https://github.com/Denizstyy/discord-bypass.git ~/discord-bypass
 ~/discord-bypass/linux_kur.sh
 ```
-Uygulama menüsüne (ve masaüstüne) **Discord Erişim** simgesi eklenir. Tıklayınca terminal açılmadan
-engel aşma arka planda başlar ve Discord açılır; Discord kapanınca o da kendiliğinden kapanır.
+Uygulama menüsüne (ve masaüstüne) **Discord Erişim** simgesi eklenir. Tıklayınca arayüz açılır:
+engel aşmayı başlatıp durdurabilir, Discord'u engelsiz açabilir ve günlüğü görebilirsiniz.
+
+**Otomatik güncelleme:** Uygulama açılışta ve 6 saatte bir GitHub'ı denetler; yeni sürüm varsa
+indirip kendini yeniden başlatır (Discord'un bağlantısı kesilmez). Arayüzden kapatılabilir.
+Güncelleme, DNS engeline takılmamak için uygulamanın kendi proxy'si üzerinden yapılır.
 Kaldırmak için: `~/discord-bypass/linux_kur.sh --kaldir`
 
 ## macOS / Linux (terminalden)
