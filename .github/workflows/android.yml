@@ -34,13 +34,23 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../DiscordErisim.apk
 
+      - name: Sürüm numarasını oku
+        run: echo "VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
+
       - uses: actions/upload-artifact@v4
         with:
           name: DiscordErisim-apk
           path: DiscordErisim.apk
 
-      - name: Sürüm yayınla (v* etiketlerinde)
-        if: startsWith(github.ref, 'refs/tags/v')
+      # Sitedeki "releases/latest/download/DiscordErisim.apk" bağlantısı bu sürümü gösterir.
+      # main'e her push'ta APK, uygulamanın versionName'iyle (ör. v2.1) yayınlanır/güncellenir.
+      - name: Sürüm yayınla
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          name: Discord Erişim ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          overwrite_files: true
           files: DiscordErisim.apk
