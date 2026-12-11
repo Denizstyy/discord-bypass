@@ -37,6 +37,9 @@ cd android && ./gradlew assembleDebug
 Discord'a (isteğe bağlı Chrome'a) bu proxy'yi tanıtmak için kullanır. Trafik başka bir sunucuya gitmez.
 Discord'u uygulama başlatıldıktan sonra tamamen kapatıp yeniden açın.
 
+**Sesli sohbet (deneysel):** Ses paketleri (UDP) uygulama içinde doğrudan iletilir.
+Operatör ses sunucularını da engelliyorsa ses çalışmayabilir.
+
 ## Notlar
 - **Sesli sohbet** UDP kullanır ve bu proxy'den geçmez. Mesajlaşma çalışıp ses çalışmıyorsa
   ses bölgesi ayarını değiştirin veya bunun yerine GoodbyeDPI/zapret gibi sistem geneli araçları kullanın.

@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
+import java.io.FileOutputStream
 
 /**
  * "VPN" yalnızca bir taşıyıcıdır: trafiği başka bir sunucuya göndermez.
@@ -25,7 +26,8 @@ import java.io.FileInputStream
  * proxy'ye açar; proxy DoH ile çözer ve ilk TLS paketini parçalayarak hedefe gider.
  * Proxy'nin kendi soketleri protect() ile VPN'in dışında tutulur.
  *
- * Proxy kullanmayan trafik (ör. sesli sohbetin UDP'si) VPN arayüzüne düşer ve atılır.
+ * Proxy kullanmayan trafikten UDP (sesli sohbet, DNS) UdpForwarder ile gerçek ağa iletilir;
+ * proxy'yi kullanmayan TCP atılır.
  */
 enum class VpnState { STOPPED, RUNNING, ERROR }
 
@@ -69,6 +71,7 @@ class BypassVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var proxy: ProxyServer? = null
     private var drain: Thread? = null
+    private var udp: UdpForwarder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -119,13 +122,11 @@ class BypassVpnService : VpnService() {
             }
             tun = fd
 
-            // VPN arayüzüne düşen (proxy kullanmayan) paketleri oku ve at;
-            // okunmazsa kuyruk dolup gereksiz yere bekler.
-            drain = Thread({
-                val input = FileInputStream(fd.fileDescriptor)
-                val buf = ByteArray(32767)
-                try { while (!Thread.interrupted()) if (input.read(buf) < 0) break } catch (_: Exception) {}
-            }, "tun-drain").apply { isDaemon = true; start() }
+            // VPN arayüzüne düşen (proxy kullanmayan) paketler: UDP (sesli sohbet, DNS)
+            // gerçek ağa iletilir, geri kalanı atılır.
+            val fwd = UdpForwarder(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor), { protect(it) })
+            udp = fwd
+            drain = Thread({ fwd.run() }, "tun").apply { isDaemon = true; start() }
 
             val who = if (apps.size == 2) "Discord ve Chrome" else if (apps[0] == DISCORD) "Discord" else "Chrome"
             set(VpnState.RUNNING, "$who için açık · 127.0.0.1:$boundPort", boundPort)
@@ -143,6 +144,7 @@ class BypassVpnService : VpnService() {
     }
 
     private fun shutdown(msg: String?) {
+        udp?.stop(); udp = null
         drain?.interrupt(); drain = null
         try { tun?.close() } catch (_: Exception) {}
         tun = null

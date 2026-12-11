@@ -16,5 +16,5 @@
     <string name="how_title">Nasıl çalışır?</string>
     <string name="how_body">Uygulama telefonunuzda küçük bir proxy çalıştırır ve yalnızca Discord\'u (isterseniz Chrome\'u) ona yönlendirir. Proxy alan adlarını şifreli DNS ile çözer ve bağlantının ilk TLS paketini parçalara böler. Trafiğiniz başka bir sunucuya gitmez, IP adresiniz değişmez.\n\nAndroid bunu bir VPN olarak gösterir; anahtar simgesi bu yüzden çıkar.</string>
     <string name="notes_title">Bilmeniz gerekenler</string>
-    <string name="notes_body">• Başlattıktan sonra Discord açıksa tamamen kapatıp yeniden açın.\n• Sesli sohbet UDP kullanır ve bu yöntemle çalışmaz; yalnızca mesajlar, resimler ve bildirimler.\n• Aynı anda başka bir VPN açılamaz.\n• Wi-Fi\'da da mobil veride de çalışır.</string>
+    <string name="notes_body">• Başlattıktan sonra Discord açıksa tamamen kapatıp yeniden açın.\n• Sesli sohbet deneyseldir: ses paketleri (UDP) doğrudan iletilir. Operatör ses sunucularını da engelliyorsa çalışmayabilir.\n• Aynı anda başka bir VPN açılamaz.\n• Wi-Fi\'da da mobil veride de çalışır.</string>
 </resources>
