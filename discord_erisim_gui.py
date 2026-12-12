@@ -32,6 +32,7 @@ DEFAULTS = {
     "open_discord": True,     # açılışta Discord'u aç
     "auto_update": True,      # güncellemeleri otomatik indir
     "tray": True,             # üst çubukta (panelde) simge göster
+    "theme": "sistem",        # sistem | acik | koyu
 }
 # Geçici engel aşma açıkken panel simgesi görsün diye bırakılan işaret dosyası
 LOCAL_MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or CONFIG_DIR,
@@ -39,18 +40,41 @@ LOCAL_MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or CONFIG_DIR,
 TRAY = os.path.join(DIR, "discord_erisim_tray.py")
 UPDATE_INTERVAL = 6 * 3600    # saniye
 
-# Renkler: Android uygulamasıyla aynı aile (beyaz zemin, sinyal sarısı, mürekkep)
-BG = "#FFFFFF"
-PANEL = "#F4F6F8"
-LINE = "#DFE3E8"
-INK = "#101418"
-MUTED = "#4B5866"
-OFF = "#9AA4AF"
+# Renkler: Android uygulamasıyla aynı aile (sinyal sarısı, mürekkep). Açık ve koyu tema;
+# masaüstü koyu temadaysa pencere de koyu açılır (Android'deki gece teması gibi).
+LIGHT = dict(BG="#FFFFFF", PANEL="#F4F6F8", PANEL_HOVER="#EBEEF2", LINE="#DFE3E8",
+             INK="#101418", MUTED="#4B5866", OFF="#9AA4AF", OK="#0A7A4B", ERR="#C2261B",
+             SW_ON="#101418", SW_KNOB="#FFFFFF")
+DARK = dict(BG="#101418", PANEL="#171D24", PANEL_HOVER="#1F262E", LINE="#2A323B",
+            INK="#EEF1F4", MUTED="#A5B0BC", OFF="#5F6A75", OK="#4FD69A", ERR="#FF7A70",
+            SW_ON="#FFD84A", SW_KNOB="#101418")
 YELLOW = "#FFD84A"
 YELLOW_HOVER = "#FFE27A"
+YELLOW_INK = "#101418"   # sarı zemin üstünde yazı: iki temada da koyu
 YELLOW_SUB = "#5C4D10"   # sarı zemin üstünde ikincil yazı
-OK = "#0A7A4B"
-ERR = "#C2261B"
+globals().update(LIGHT)
+
+
+def system_prefers_dark():
+    """GNOME/Ubuntu: renk düzeni ya da tema adı koyu mu?"""
+    if not sys.platform.startswith("linux"):
+        return False
+    for key in ("color-scheme", "gtk-theme"):
+        try:
+            r = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", key],
+                               capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        if "dark" in r.stdout.lower():
+            return True
+    return False
+
+
+def apply_theme(name):
+    """name: 'sistem' | 'acik' | 'koyu'"""
+    dark = name == "koyu" or (name == "sistem" and system_prefers_dark())
+    globals().update(DARK if dark else LIGHT)
+    return dark
 
 
 def load_settings():
@@ -272,6 +296,69 @@ def run_as_root(*args):
 
 # ------------------------------------------------------------------ Görsel parçalar --
 
+APP_DESKTOP = {
+    "discord": ["discord.desktop", "com.discordapp.Discord.desktop", "discord_discord.desktop",
+                "discord-canary.desktop", "vesktop.desktop", "dev.vencord.Vesktop.desktop"],
+    "roblox": ["org.vinegarhq.Sober.desktop"],
+}
+DESKTOP_DIRS = [os.path.expanduser("~/.local/share/applications"), "/usr/share/applications",
+                "/usr/local/share/applications", "/var/lib/flatpak/exports/share/applications",
+                os.path.expanduser("~/.local/share/flatpak/exports/share/applications"),
+                "/var/lib/snapd/desktop/applications"]
+ICON_ROOTS = [os.path.expanduser("~/.local/share/icons"), "/usr/share/icons",
+              "/var/lib/flatpak/exports/share/icons",
+              os.path.expanduser("~/.local/share/flatpak/exports/share/icons")]
+
+
+def find_app_icon(app, size=24):
+    """Yüklü uygulamanın PNG simgesini bulur (menü girdisindeki Icon= satırından)."""
+    for name in APP_DESKTOP.get(app, []):
+        for d in DESKTOP_DIRS:
+            try:
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    icon = next((ln.split("=", 1)[1].strip() for ln in f
+                                 if ln.startswith("Icon=")), None)
+            except OSError:
+                continue
+            if not icon:
+                continue
+            if os.path.isabs(icon):
+                if icon.endswith(".png") and os.path.exists(icon):
+                    return icon
+                continue
+            # En küçük yeterli boyuttan başla: küçültme daha az bozar
+            for px in (size, 32, 48, 64, 22, 128, 256, 512):
+                for root in ICON_ROOTS:
+                    p = os.path.join(root, "hicolor", f"{px}x{px}", "apps", icon + ".png")
+                    if os.path.exists(p):
+                        return p
+            p = os.path.join("/usr/share/pixmaps", icon + ".png")
+            if os.path.exists(p):
+                return p
+    return None
+
+
+def load_icon(path, size=22):
+    """PNG'yi yaklaşık size piksele getirir (yalnızca Tk ile; tamsayı oranlı küçültme)."""
+    try:
+        img = tk.PhotoImage(file=path)
+    except tk.TclError:
+        return None
+    w = img.width()
+    if w <= size:
+        return img
+    # Önce büyüt sonra küçült: 2/3, 3/4 gibi oranlar da elde edilir
+    best, best_err = (1, 1), abs(w - size)
+    for z in range(1, 5):
+        for sub in range(1, 40):
+            err = abs(w * z / sub - size)
+            if w * z / sub <= size + 1 and err < best_err:
+                best, best_err = (z, sub), err
+    z, sub = best
+    if z > 1 and w * z > 1200:
+        z, sub = 1, max(1, round(w / size))
+    return (img.zoom(z) if z > 1 else img).subsample(sub)
+
 def pick_font(*names):
     import tkinter.font as tkfont
     have = set(tkfont.families())
@@ -292,10 +379,11 @@ def rrect(c, x1, y1, x2, y2, r, **kw):
 class Btn(tk.Canvas):
     """Yuvarlatılmış düğme. kind: 'primary' (sarı) ya da 'ghost' (çerçeveli)."""
 
-    def __init__(self, master, text, command, kind="ghost", height=40, font=None):
+    def __init__(self, master, text, command, kind="ghost", height=40, font=None, image=None):
         super().__init__(master, height=height, bg=master["bg"], highlightthickness=0,
-                         bd=0, takefocus=1, cursor="hand2")
+                         bd=0, takefocus=1, cursor="hand2", width=120)
         self.text, self.command, self.kind = text, command, kind
+        self.image = image
         self.font = font
         self.hover = self.focus = False
         self.enabled = True
@@ -331,16 +419,24 @@ class Btn(tk.Canvas):
             return
         if self.kind == "primary":
             fill = YELLOW_HOVER if self.hover and self.enabled else YELLOW
-            outline, fg = fill, INK
+            outline, fg = fill, YELLOW_INK
         else:
-            fill = PANEL if self.hover and self.enabled else BG
-            outline, fg = (INK if self.hover and self.enabled else LINE), INK
+            fill = PANEL_HOVER if self.hover and self.enabled else PANEL
+            outline, fg = (MUTED if self.hover and self.enabled else LINE), INK
         if not self.enabled:
             fill, outline, fg = BG, LINE, OFF
         rrect(self, 1, 1, w - 1, h - 1, 12, fill=fill, outline=outline, width=1.5)
         if self.focus:
-            rrect(self, 3, 3, w - 3, h - 3, 10, fill="", outline=INK, width=2)
-        self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=self.font)
+            rrect(self, 3, 3, w - 3, h - 3, 10, fill="",
+                  outline=YELLOW_INK if self.kind == "primary" else INK, width=2)
+        if self.image is not None:
+            # Simge + yazı: sola hizalı, kısayol düğmesi gibi
+            x = 16
+            self.create_image(x, h / 2, image=self.image, anchor="w")
+            self.create_text(x + self.image.width() + 10, h / 2, text=self.text, anchor="w",
+                             fill=fg, font=self.font)
+        else:
+            self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=self.font)
 
 
 class Switch(tk.Canvas):
@@ -376,14 +472,69 @@ class Switch(tk.Canvas):
     def draw(self):
         self.delete("all")
         on = self.value
-        track = INK if on else LINE
+        track = SW_ON if on else LINE
         if not self.enabled:
             track = PANEL
         rrect(self, 2, 3, 44, 23, 10, fill=track, outline=track)
         x = 34 if on else 12
-        self.create_oval(x - 8, 5, x + 8, 21, fill=BG, outline=BG)
+        knob = SW_KNOB if on else ("#FFFFFF" if BG == "#FFFFFF" else MUTED)
+        self.create_oval(x - 8, 5, x + 8, 21, fill=knob, outline=knob)
         if self.focus:
-            rrect(self, 0, 1, 46, 25, 12, fill="", outline=YELLOW if on else INK, width=2)
+            rrect(self, 0, 1, 46, 25, 12, fill="", outline=MUTED if on else INK, width=2)
+
+
+class Segmented(tk.Canvas):
+    """Birkaç seçenekten biri (ör. görünüm: Sistem / Açık / Koyu)."""
+
+    def __init__(self, master, options, value, command, font):
+        super().__init__(master, height=30, width=60 * len(options) + 8, bg=master["bg"],
+                         highlightthickness=0, bd=0, takefocus=1, cursor="hand2")
+        self.options, self.value, self.command, self.font = options, value, command, font
+        self.focus = False
+        self.bind("<Configure>", lambda e: self.draw())
+        self.bind("<ButtonRelease-1>", self._click)
+        self.bind("<FocusIn>", lambda e: self._f(True))
+        self.bind("<FocusOut>", lambda e: self._f(False))
+        self.bind("<Left>", lambda e: self._step(-1))
+        self.bind("<Right>", lambda e: self._step(1))
+
+    def _f(self, v):
+        self.focus = v
+        self.draw()
+
+    def _keys(self):
+        return [k for k, _ in self.options]
+
+    def _choose(self, key):
+        if key != self.value:
+            self.value = key
+            self.draw()
+            self.command(key)
+
+    def _step(self, d):
+        keys = self._keys()
+        self._choose(keys[(keys.index(self.value) + d) % len(keys)])
+
+    def _click(self, e):
+        w = self.winfo_width()
+        i = min(len(self.options) - 1, max(0, int((e.x - 2) / ((w - 4) / len(self.options)))))
+        self._choose(self.options[i][0])
+
+    def draw(self):
+        self.delete("all")
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 10:
+            return
+        rrect(self, 1, 1, w - 1, h - 1, 10, fill=PANEL,
+              outline=INK if self.focus else LINE, width=1.5)
+        seg = (w - 4) / len(self.options)
+        for i, (key, text) in enumerate(self.options):
+            x1 = 2 + i * seg
+            sel = key == self.value
+            if sel:
+                rrect(self, x1 + 2, 4, x1 + seg - 2, h - 4, 8, fill=YELLOW, outline=YELLOW)
+            self.create_text(x1 + seg / 2, h / 2, text=text, font=self.font,
+                             fill=YELLOW_INK if sel else MUTED)
 
 
 class StatusTile(tk.Canvas):
@@ -452,7 +603,10 @@ class StatusTile(tk.Canvas):
             return
         on = self.state == "on"
         fill = YELLOW if on else PANEL
-        outline = INK if (self.hover or self.focus) else (YELLOW if on else LINE)
+        if self.hover or self.focus:
+            outline = YELLOW_INK if on else MUTED
+        else:
+            outline = YELLOW if on else LINE
         rrect(self, 1, 1, w - 1, h - 1, 22, fill=fill, outline=outline,
               width=2 if (self.hover or self.focus) else 1.5)
 
@@ -463,18 +617,19 @@ class StatusTile(tk.Canvas):
             Y1, Y2 = oy - 10 * s, oy + 10 * s
             if self.state == "busy":
                 lit = i == self.pulse
-                rrect(self, X1, Y1, X2, Y2, 4 * s, fill=YELLOW if lit else BG,
-                      outline=INK if lit else OFF, width=2)
+                rrect(self, X1, Y1, X2, Y2, 4 * s, fill=YELLOW if lit else PANEL,
+                      outline=YELLOW if lit else OFF, width=2)
             elif on:
                 lit = i < self.lit
-                rrect(self, X1, Y1, X2, Y2, 4 * s, fill=INK if lit else YELLOW,
-                      outline=INK, width=2)
+                rrect(self, X1, Y1, X2, Y2, 4 * s, fill=YELLOW_INK if lit else YELLOW,
+                      outline=YELLOW_INK, width=2)
             else:
                 rrect(self, X1, Y1, X2, Y2, 4 * s, fill="",
                       outline=ERR if self.state == "error" else OFF, width=2)
 
         tx = ox + 42 * s + 26
-        self.create_text(tx, oy - 22, text=self.title, anchor="w", fill=INK,
+        self.create_text(tx, oy - 22, text=self.title, anchor="w",
+                         fill=YELLOW_INK if on else INK,
                          font=self.fonts["display"])
         self.create_text(tx, oy + 2, text=self.sub, anchor="nw", width=w - tx - 20,
                          fill=YELLOW_SUB if on else MUTED, font=self.fonts["small"])
@@ -504,10 +659,11 @@ class App:
             "link": (family, 9, "underline"),
         }
 
+        self.dark = apply_theme(self.settings["theme"])
+        self.more_open = not system_mode_supported()  # geçici mod tek yolsa ayarlar açık
         root.title("Discord Erişim")
         root.configure(bg=BG)
-        root.geometry("440x800")
-        root.minsize(400, 640)
+        root.minsize(400, 480)
         icon_path = os.path.join(DIR, "icons", "discord-erisim.png")
         self.icon = None
         if os.path.exists(icon_path):
@@ -518,8 +674,14 @@ class App:
                 self.icon = None
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
+        self.app_icons = {}
+        for app in ("discord", "roblox"):
+            path = find_app_icon(app)
+            self.app_icons[app] = load_icon(path) if path else None
+        self.log_lines = []
         self.build()
         self.refresh()
+        self.fit(first=True)
         root.after(100, self.process_events)
         root.after(3000, self.poll_state)
         if self.settings["tray"]:
@@ -535,9 +697,10 @@ class App:
         root.after(UPDATE_INTERVAL * 1000, self.periodic_update)
 
     # ------------------------------------------------------------------ yerleşim --
-    def label(self, master, text, font="body", fg=INK, **kw):
-        return tk.Label(master, text=text, bg=master["bg"], fg=fg, font=self.fonts[font],
-                        anchor="w", justify="left", **kw)
+    def label(self, master, text, font="body", fg=None, **kw):
+        kw.setdefault("anchor", "w")
+        return tk.Label(master, text=text, bg=master["bg"], fg=fg or INK, font=self.fonts[font],
+                        justify="left", **kw)
 
     def rule(self, master):
         tk.Frame(master, bg=LINE, height=1).pack(fill="x")
@@ -558,7 +721,7 @@ class App:
 
     def build(self):
         r = self.root
-        outer = tk.Frame(r, bg=BG)
+        outer = self.outer = tk.Frame(r, bg=BG)
         outer.pack(fill="both", expand=True, padx=24, pady=(20, 14))
 
         # Başlık
@@ -590,40 +753,61 @@ class App:
                                   self.system_update,
                                   "primary", height=36, font=self.fonts["body_b"])
 
-        # Uygulamalar ve siteler
-        self.label(outer, "Aç", "section").pack(fill="x", pady=(14, 6))
+        # Uygulamalar ve siteler: yüklüyse uygulamanın kendi simgesiyle
+        self.label(outer, "Aç", "section").pack(fill="x", pady=(16, 8))
         grid = tk.Frame(outer, bg=BG)
         grid.pack(fill="x")
-        items = (("Discord", self.open_discord), ("Roblox", self.open_roblox),
-                 ("discord.com", lambda: self.open_web("https://discord.com/app")),
-                 ("roblox.com", lambda: self.open_web("https://www.roblox.com")))
-        for i, (text, fn) in enumerate(items):
-            b = Btn(grid, text, fn, "ghost", height=42, font=self.fonts["body_b"])
+        ic = self.app_icons
+        items = (("Discord", self.open_discord, ic.get("discord")),
+                 ("Roblox", self.open_roblox, ic.get("roblox")),
+                 ("discord.com", lambda: self.open_web("https://discord.com/app"), ic.get("discord")),
+                 ("roblox.com", lambda: self.open_web("https://www.roblox.com"), ic.get("roblox")))
+        for i, (text, fn, img) in enumerate(items):
+            b = Btn(grid, text, fn, "ghost", height=46, font=self.fonts["body_b"], image=img)
             b.grid(row=i // 2, column=i % 2, sticky="ew",
                    padx=(0, 5) if i % 2 == 0 else (5, 0), pady=(0, 10))
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
+        grid.columnconfigure(0, weight=1, uniform="a")
+        grid.columnconfigure(1, weight=1, uniform="a")
 
-        # Kurulumsuz (geçici) kullanım ve ayarlar
-        self.label(outer, "Kurulumsuz kullanım", "section").pack(fill="x", pady=(6, 0))
+        # Ayarlar: sistem modu varken gerekmez, katlanır
+        self.more_head = tk.Frame(outer, bg=BG, cursor="hand2", takefocus=1)
+        self.more_head.pack(fill="x", pady=(8, 0))
+        self.more_lbl = self.label(self.more_head, "", "section")
+        self.more_lbl.pack(side="left")
+        self.more_chev = self.label(self.more_head, "", "section", fg=MUTED)
+        self.more_chev.pack(side="right")
+        for w in (self.more_head, self.more_lbl, self.more_chev):
+            w.bind("<Button-1>", lambda e: self.toggle_more())
+        self.more_head.bind("<Return>", lambda e: self.toggle_more())
+        self.more_head.bind("<space>", lambda e: self.toggle_more())
+        self.more = tk.Frame(outer, bg=BG)
+
+        m = self.more
         self.local_sw, self.local_sub = self.switch_row(
-            outer, "Geçici engel aşma", "Yalnızca bu pencere açıkken çalışır", False,
+            m, "Geçici engel aşma", "Yalnızca bu pencere açıkken çalışır", False,
             self.local_toggle)
-        self.rule(outer)
+        self.rule(m)
         self.opt_sw = {}
         for key, title in (("auto_start", "Pencere açılınca geçici engel aşmayı başlat"),
                            ("open_discord", "Başlatınca Discord'u da aç")):
-            self.opt_sw[key], _ = self.switch_row(outer, title, None, self.settings[key],
+            self.opt_sw[key], _ = self.switch_row(m, title, None, self.settings[key],
                                                   lambda v, k=key: self.save_opt(k, v))
-            self.rule(outer)
+            self.rule(m)
         self.opt_sw["auto_update"], _ = self.switch_row(
-            outer, "Güncellemeleri otomatik yükle", None, self.settings["auto_update"],
+            m, "Güncellemeleri otomatik yükle", None, self.settings["auto_update"],
             lambda v: self.save_opt("auto_update", v))
         if sys.platform.startswith("linux"):
-            self.rule(outer)
+            self.rule(m)
             self.opt_sw["tray"], _ = self.switch_row(
-                outer, "Üst çubukta simge göster", None, self.settings["tray"],
+                m, "Üst çubukta simge göster", None, self.settings["tray"],
                 self.tray_changed)
+        self.rule(m)
+        row = tk.Frame(m, bg=BG)
+        row.pack(fill="x", pady=8)
+        self.label(row, "Görünüm", "body").pack(side="left")
+        Segmented(row, (("sistem", "Sistem"), ("acik", "Açık"), ("koyu", "Koyu")),
+                  self.settings["theme"], self.theme_changed, self.fonts["small"]).pack(side="right")
+        self.show_more(self.more_open)
 
         # Alt bilgi
         foot = tk.Frame(outer, bg=BG)
@@ -637,9 +821,9 @@ class App:
         self.upd_link.bind("<Return>", lambda e: self.update_check())
 
         # Son olay (günlük): tek satır, son mesaj
-        self.log_lbl = self.label(outer, "", "small", fg=MUTED, wraplength=380)
+        self.log_lbl = self.label(outer, "", "small", fg=MUTED, wraplength=380, height=2,
+                                  anchor="sw")
         self.log_lbl.pack(side="bottom", fill="x", pady=(10, 0))
-        self.log_lines = []
 
     # ---------------------------------------------------------------- yardımcılar --
     def log(self, msg):
@@ -665,10 +849,50 @@ class App:
             pass
         self.root.after(150, self.process_events)
 
+    def show_more(self, open_):
+        self.more_open = open_
+        self.more_lbl.config(text="Ayarlar")
+        self.more_chev.config(text="Gizle" if open_ else "Göster")
+        if open_:
+            self.more.pack(fill="x", after=self.more_head, pady=(4, 0))
+        else:
+            self.more.pack_forget()
+
+    def toggle_more(self):
+        self.show_more(not self.more_open)
+        self.fit()
+
+    def fit(self, first=False):
+        """Pencere yüksekliğini içeriğe göre ayarla (ayarlar açılıp kapanınca)."""
+        self.root.update_idletasks()
+        h = self.outer.winfo_reqheight() + 34
+        h = min(h, self.root.winfo_screenheight() - 80)
+        w = 440 if first else max(400, self.root.winfo_width())
+        self.root.geometry(f"{w}x{h}")
+
+    def theme_changed(self, value):
+        self.save_opt("theme", value)
+        self.rebuild()
+
+    def rebuild(self):
+        """Temayı değiştirip arayüzü yeniden çizer (geçici engel aşma sürer)."""
+        self.dark = apply_theme(self.settings["theme"])
+        for w in self.root.winfo_children():
+            w.destroy()
+        self.root.configure(bg=BG)
+        self.build()
+        self.log_lbl.config(text="\n".join(self.log_lines[-2:]))
+        self.refresh()
+        self.fit()
+
     def poll_state(self):
         """Panel simgesinden yapılan değişiklikler pencereye de yansısın."""
         if not self.sys_busy:
-            self.refresh()
+            if (self.settings["theme"] == "sistem"
+                    and system_prefers_dark() != self.dark):
+                self.rebuild()  # masaüstü teması değişti
+            else:
+                self.refresh()
         self.root.after(3000, self.poll_state)
 
     def start_tray(self):
@@ -705,6 +929,9 @@ class App:
         """Durum kutusunu ve satırları güncel duruma göre çizer."""
         local = self.proxy.running
         self.local_sw.set(local)
+        if local and not self.more_open:
+            self.show_more(True)  # geçici mod açıkken anahtarı görünür kalsın
+            self.root.after_idle(self.fit)
         if self.sys_busy:
             return
         if system_mode_supported():

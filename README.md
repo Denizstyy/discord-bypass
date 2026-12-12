@@ -23,6 +23,7 @@ git clone https://github.com/Denizstyy/discord-bypass.git ~/discord-bypass
 ```
 Uygulama menüsüne (ve masaüstüne) **Discord Erişim** simgesi eklenir. Tıklayınca arayüz açılır:
 engel aşmayı başlatıp durdurabilir, Discord'u engelsiz açabilir ve günlüğü görebilirsiniz.
+Masaüstü koyu temadaysa pencere de koyu açılır (Ayarlar → Görünüm: Sistem / Açık / Koyu).
 
 **Üst çubuk simgesi:** Saatin yanındaki panelde de simge görünür: sarıysa açık, griyse kapalı.
 Tıklayınca menüden aç/kapat, Discord, Roblox, discord.com ve roblox.com'a ulaşılır. Oturum
