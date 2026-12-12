@@ -2,13 +2,18 @@
 <resources>
     <string name="app_name">Discord Erişim</string>
     <string name="tile_label">Erişim</string>
+    <string name="subtitle">Engelli siteleri ve uygulamaları açar</string>
+    <string name="tile_hint_off">Açmak için kutuya dokunun.</string>
+    <string name="tile_hint_on">Kapatmak için kutuya dokunun.</string>
+    <string name="shortcuts_title">Aç</string>
+    <string name="diag_open_hint">Bir site açılmıyorsa nedenini ölçer, parçalama yöntemini seçer.</string>
     <string name="channel_name">Bağlantı durumu</string>
     <string name="start">Başlat</string>
     <string name="stop">Durdur</string>
     <string name="state_on">Açık</string>
     <string name="state_off">Kapalı</string>
     <string name="state_error">Hata</string>
-    <string name="state_off_detail">Başlat\'a dokunun. Android bir kez VPN izni ister.</string>
+    <string name="state_off_detail">Engelli siteler ve uygulamalar için açın. Android bir kez VPN izni ister.</string>
     <string name="starting">Başlatılıyor…</string>
     <string name="stopped">Durduruldu</string>
     <string name="revoked">Başka bir VPN devreye girdiği için durdu</string>

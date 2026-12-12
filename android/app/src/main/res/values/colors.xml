@@ -2,6 +2,7 @@
 <resources>
     <color name="yellow">#FFD84A</color>
     <color name="yellow_ink">#101418</color>
+    <color name="yellow_sub">#5C4D10</color>
     <color name="bg">#FFFFFF</color>
     <color name="ink">#101418</color>
     <color name="muted">#4B5866</color>

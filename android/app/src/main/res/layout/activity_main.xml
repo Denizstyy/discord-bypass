@@ -9,8 +9,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingStart="24dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="32dp">
 
+        <!-- Başlık -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -18,271 +22,284 @@
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_logo" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:text="@string/app_name"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Durum kartı -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:background="@drawable/panel"
-            android:orientation="vertical"
-            android:padding="24dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/subtitle"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Durum kutusu: logodaki üç çubuk durumun kendisi. Dokununca açar/kapatır. -->
+        <LinearLayout
+            android:id="@+id/tile"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/tile"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="176dp"
+            android:orientation="horizontal"
+            android:paddingStart="28dp"
+            android:paddingTop="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:id="@+id/pills"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
                 android:orientation="horizontal">
 
                 <View
-                    android:id="@+id/dot"
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:background="@drawable/dot" />
+                    android:id="@+id/pill1"
+                    android:layout_width="26dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/pill" />
+
+                <View
+                    android:id="@+id/pill2"
+                    android:layout_width="16dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/pill" />
+
+                <View
+                    android:id="@+id/pill3"
+                    android:layout_width="26dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/pill" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/status"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
                     android:text="@string/state_off"
-                    android:textSize="40sp"
+                    android:textColor="@color/tile_text"
+                    android:textSize="34sp"
                     android:textStyle="bold" />
-            </LinearLayout>
 
-            <TextView
-                android:id="@+id/detail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="@string/state_off_detail"
-                android:textColor="@color/muted"
-                android:textSize="15sp" />
-
-            <TextView
-                android:id="@+id/traffic"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFeatureSettings="tnum"
-                android:textColor="@color/muted"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <Button
-                android:id="@+id/toggle"
-                android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/btn_main"
-                android:stateListAnimator="@null"
-                android:text="@string/start"
-                android:textAllCaps="false"
-                android:textColor="@color/btn_text"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <!-- VPN açıkken: uygulama ve site kısayolları -->
-            <LinearLayout
-                android:id="@+id/shortcuts"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
+                <TextView
+                    android:id="@+id/detail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal">
-                <Button
-                    android:id="@+id/open_discord"
-                    android:layout_width="0dp"
-                    android:layout_height="52dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/btn_outline"
-                    android:stateListAnimator="@null"
-                    android:text="@string/open_discord"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-                <Button
-                    android:id="@+id/open_roblox"
-                    android:layout_width="0dp"
-                    android:layout_height="52dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/btn_outline"
-                    android:stateListAnimator="@null"
-                    android:text="@string/open_roblox"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-                </LinearLayout>
+                    android:layout_marginTop="2dp"
+                    android:text="@string/state_off_detail"
+                    android:textColor="@color/tile_sub"
+                    android:textSize="14sp" />
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/traffic"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal">
-                <Button
-                    android:id="@+id/web_discord"
-                    android:layout_width="0dp"
-                    android:layout_height="52dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/btn_outline"
-                    android:stateListAnimator="@null"
-                    android:text="@string/web_discord"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-                <Button
-                    android:id="@+id/web_roblox"
-                    android:layout_width="0dp"
-                    android:layout_height="52dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/btn_outline"
-                    android:stateListAnimator="@null"
-                    android:text="@string/web_roblox"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-                </LinearLayout>
+                    android:layout_marginTop="6dp"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/tile_sub"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 
-        <Button
-            android:id="@+id/open_diag"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/btn_outline"
-            android:stateListAnimator="@null"
-            android:text="@string/diag_open"
-            android:textAllCaps="false"
-            android:textColor="@color/ink"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
         <TextView
+            android:id="@+id/tile_hint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/scope_title"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="8dp"
+            android:paddingStart="4dp"
+            android:text="@string/tile_hint_off"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <!-- VPN açıkken: uygulama ve site kısayolları -->
+        <LinearLayout
+            android:id="@+id/shortcuts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="@string/shortcuts_title" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/open_discord"
+                    style="@style/ShortcutButton"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/open_discord" />
+
+                <Button
+                    android:id="@+id/open_roblox"
+                    style="@style/ShortcutButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/open_roblox" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/web_discord"
+                    style="@style/ShortcutButton"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/web_discord" />
+
+                <Button
+                    android:id="@+id/web_roblox"
+                    style="@style/ShortcutButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/web_roblox" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Kapsam -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="@string/scope_title" />
 
         <RadioGroup
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:orientation="vertical">
+            android:divider="@drawable/row_divider"
+            android:orientation="vertical"
+            android:showDividers="middle">
 
             <RadioButton
                 android:id="@+id/mode_all"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/mode_all"
-                android:textSize="15sp" />
+                style="@style/RowRadio"
+                android:text="@string/mode_all" />
 
             <RadioButton
                 android:id="@+id/mode_discord"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/mode_discord"
-                android:textSize="15sp" />
+                style="@style/RowRadio"
+                android:text="@string/mode_discord" />
         </RadioGroup>
 
+        <!-- Otomatik başlatma ve araçlar -->
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/auto_title"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            style="@style/SectionTitle"
+            android:text="@string/auto_title" />
 
-        <Switch
-            android:id="@+id/autostart"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:minHeight="48dp"
-            android:text="@string/autostart"
-            android:textSize="15sp" />
+            android:divider="@drawable/row_divider"
+            android:orientation="vertical"
+            android:showDividers="middle">
 
-        <Button
-            android:id="@+id/always_on"
+            <Switch
+                android:id="@+id/autostart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="@string/autostart"
+                android:textSize="16sp" />
+
+            <LinearLayout
+                android:id="@+id/always_on"
+                style="@style/RowLink">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/always_on"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/always_on_hint"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/open_diag"
+                style="@style/RowLink">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/diag_open"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/diag_open_hint"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bilgi -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="@string/how_title" />
+
+        <TextView
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/btn_outline"
-            android:stateListAnimator="@null"
-            android:text="@string/always_on"
-            android:textAllCaps="false"
-            android:textColor="@color/ink"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="@string/always_on_hint"
-            android:textColor="@color/muted"
-            android:textSize="13sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/how_title"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:lineSpacingMultiplier="1.15"
+            android:lineSpacingMultiplier="1.2"
             android:text="@string/how_body"
             android:textColor="@color/muted"
             android:textSize="15sp" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/notes_title"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            style="@style/SectionTitle"
+            android:text="@string/notes_title" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:lineSpacingMultiplier="1.2"
+            android:layout_marginTop="8dp"
+            android:lineSpacingMultiplier="1.25"
             android:text="@string/notes_body"
             android:textColor="@color/muted"
             android:textSize="15sp" />

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.animation.ValueAnimator
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
@@ -29,11 +30,13 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var detail: TextView
     private lateinit var traffic: TextView
-    private lateinit var toggle: Button
+    private lateinit var tile: View
+    private lateinit var tileHint: TextView
+    private lateinit var pills: List<View>
     private lateinit var modeAll: RadioButton
     private lateinit var modeDiscord: RadioButton
     private lateinit var shortcuts: View
-    private lateinit var dot: View
+    private var lastState: VpnState? = null
 
     private val ticker = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -46,11 +49,12 @@ class MainActivity : Activity() {
         status = findViewById(R.id.status)
         detail = findViewById(R.id.detail)
         traffic = findViewById(R.id.traffic)
-        toggle = findViewById(R.id.toggle)
+        tile = findViewById(R.id.tile)
+        tileHint = findViewById(R.id.tile_hint)
+        pills = listOf(findViewById(R.id.pill1), findViewById(R.id.pill2), findViewById(R.id.pill3))
         modeAll = findViewById(R.id.mode_all)
         modeDiscord = findViewById(R.id.mode_discord)
         shortcuts = findViewById(R.id.shortcuts)
-        dot = findViewById(R.id.dot)
 
         val only = Prefs.onlyDiscord(this)
         modeAll.isChecked = !only
@@ -68,15 +72,17 @@ class MainActivity : Activity() {
         modeAll.setOnClickListener { onMode(false) }
         modeDiscord.setOnClickListener { onMode(true) }
 
-        toggle.setOnClickListener {
+        tile.setOnClickListener {
             if (BypassVpnService.state == VpnState.RUNNING) BypassVpnService.stop(this) else requestStart()
         }
 
-        findViewById<Button>(R.id.open_discord).setOnClickListener {
-            openApp(BypassVpnService.DISCORD, "Discord")
+        findViewById<Button>(R.id.open_discord).apply {
+            setAppIcon(this, BypassVpnService.DISCORD)
+            setOnClickListener { openApp(BypassVpnService.DISCORD, "Discord") }
         }
-        findViewById<Button>(R.id.open_roblox).setOnClickListener {
-            openApp(BypassVpnService.ROBLOX, "Roblox")
+        findViewById<Button>(R.id.open_roblox).apply {
+            setAppIcon(this, BypassVpnService.ROBLOX)
+            setOnClickListener { openApp(BypassVpnService.ROBLOX, "Roblox") }
         }
         findViewById<Button>(R.id.web_discord).setOnClickListener { openUrl("https://discord.com/app") }
         findViewById<Button>(R.id.web_roblox).setOnClickListener { openUrl("https://www.roblox.com") }
@@ -89,16 +95,24 @@ class MainActivity : Activity() {
                 Toast.makeText(this, R.string.autostart_need_permission, Toast.LENGTH_LONG).show()
             }
         }
-        findViewById<Button>(R.id.always_on).setOnClickListener {
+        findViewById<View>(R.id.always_on).setOnClickListener {
             try { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
             catch (_: ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
 
-        findViewById<Button>(R.id.open_diag).setOnClickListener {
+        findViewById<View>(R.id.open_diag).setOnClickListener {
             startActivity(Intent(this, DiagnosticsActivity::class.java))
         }
 
         if (intent?.getBooleanExtra(EXTRA_AUTOSTART, false) == true) requestStart()
+    }
+
+    /** Kısayol düğmesine yüklüyse uygulamanın kendi simgesini koyar. */
+    private fun setAppIcon(b: Button, pkg: String) {
+        val icon = try { packageManager.getApplicationIcon(pkg) } catch (_: PackageManager.NameNotFoundException) { return }
+        val px = (24 * resources.displayMetrics.density).toInt()
+        icon.setBounds(0, 0, px, px)
+        b.setCompoundDrawablesRelative(icon, null, null, null)
     }
 
     /** Uygulamayı açar; yüklü değilse Play Store sayfasını açar. */
@@ -161,12 +175,30 @@ class MainActivity : Activity() {
             }
         )
         detail.text = BypassVpnService.message.ifEmpty { getString(R.string.state_off_detail) }
-        toggle.setText(if (running) R.string.stop else R.string.start)
-        toggle.isActivated = running
-        dot.isActivated = running
-        dot.isSelected = s == VpnState.ERROR
+        for (v in listOf(tile, status, detail, traffic)) v.isActivated = running
+        tileHint.setText(if (running) R.string.tile_hint_on else R.string.tile_hint_off)
+        tile.contentDescription = status.text.toString() + ". " +
+            getString(if (running) R.string.stop else R.string.start)
+        renderPills(s)
         shortcuts.visibility = if (running) View.VISIBLE else View.GONE
         renderTraffic()
+    }
+
+    /** Logodaki üç çubuk: açılınca sırayla yanar, hatada kırmızı çerçeve. */
+    private fun renderPills(s: VpnState) {
+        val running = s == VpnState.RUNNING
+        val animate = running && lastState != null && lastState != VpnState.RUNNING &&
+            (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
+        lastState = s
+        pills.forEachIndexed { i, p ->
+            p.isSelected = s == VpnState.ERROR
+            if (animate) {
+                p.isActivated = false
+                p.postDelayed({ p.isActivated = BypassVpnService.state == VpnState.RUNNING }, 130L * i)
+            } else {
+                p.isActivated = running
+            }
+        }
     }
 
     private fun renderTraffic() {
