@@ -184,6 +184,51 @@ def check_and_update(proxy_port, log):
         return "gitsiz", "git kurulu değil (sudo apt install git).", False
 
 
+# ------------------------------------------------------- Sistem genelinde mod --
+
+SERVICE = "discord-erisim"
+SYS_DIR = "/opt/discord-erisim"
+
+
+def system_mode_supported():
+    return sys.platform.startswith("linux") and os.path.isdir("/run/systemd/system")
+
+
+def system_state():
+    """'yok' (kurulu değil), 'acik', 'kapali'."""
+    if not os.path.exists(f"/etc/systemd/system/{SERVICE}.service"):
+        return "yok"
+    r = subprocess.run(["systemctl", "is-active", "--quiet", SERVICE])
+    return "acik" if r.returncode == 0 else "kapali"
+
+
+def system_outdated():
+    """Kurulu kopya depodakinden eski mi? (arayüz kendini güncelleyince olur)"""
+    for f in ("discord_bypass.py", "discord_sistem.py"):
+        try:
+            with open(os.path.join(DIR, f), "rb") as a, open(os.path.join(SYS_DIR, f), "rb") as b:
+                if a.read() != b.read():
+                    return True
+        except OSError:
+            return True
+    return False
+
+
+def run_as_root(*args):
+    """Sistemin şifre penceresiyle (pkexec) kurulum betiğini çalıştırır."""
+    cmd = ["pkexec", "bash", os.path.join(DIR, "sistem_kur.sh"), *args]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    except FileNotFoundError:
+        return False, "pkexec bulunamadı. Terminalde çalıştırın: sudo bash sistem_kur.sh " + " ".join(args)
+    except subprocess.TimeoutExpired:
+        return False, "İşlem zaman aşımına uğradı."
+    if r.returncode in (126, 127) and not r.stdout:
+        return False, "Şifre girilmedi, işlem iptal edildi."
+    out = (r.stdout + r.stderr).strip().splitlines()
+    return r.returncode == 0, (out[-1] if out else "Bitti.")
+
+
 # ----------------------------------------------------------------------- Arayüz --
 
 class App:
@@ -196,7 +241,7 @@ class App:
 
         root.title("Discord Erişim")
         root.configure(bg=BG)
-        root.geometry("420x700")
+        root.geometry("420x780")
         root.minsize(380, 500)
         icon_path = os.path.join(DIR, "icons", "discord-erisim.png")
         if os.path.exists(icon_path):
@@ -209,6 +254,7 @@ class App:
 
         self.build()
         self.refresh_status()
+        self.refresh_system()
         root.after(100, self.process_events)
 
         if "--resume" in sys.argv:
@@ -285,6 +331,28 @@ class App:
             web.columnconfigure(i, weight=1)
             self.web_btns.append(b)
 
+        # Sistem genelinde mod kartı
+        self.sys_card = tk.Frame(r, bg=PANEL)
+        if system_mode_supported():
+            self.sys_card.pack(fill="x", pady=(0, 6), **pad)
+        srow = tk.Frame(self.sys_card, bg=PANEL)
+        srow.pack(fill="x", padx=16, pady=(12, 2))
+        self.sys_dot = tk.Canvas(srow, width=14, height=14, bg=PANEL, highlightthickness=0)
+        self.sys_dot.pack(side="left")
+        self.sys_dot_id = self.sys_dot.create_oval(2, 2, 12, 12, fill=MUTED, outline="")
+        tk.Label(srow, text="Sistem genelinde (VPN gibi)", bg=PANEL, fg=FG,
+                 font=("Sans", 11, "bold")).pack(side="left", padx=8)
+        self.sys_lbl = tk.Label(self.sys_card, text="", bg=PANEL, fg=MUTED, font=("Sans", 9),
+                                justify="left", anchor="w", wraplength=360)
+        self.sys_lbl.pack(fill="x", padx=16)
+        self.sys_btn = tk.Button(self.sys_card, text="", command=self.system_action,
+                                 bg=PANEL, fg=YELLOW, activebackground=BG,
+                                 activeforeground=YELLOW, relief="solid", bd=1,
+                                 highlightbackground=YELLOW, font=("Sans", 10, "bold"),
+                                 cursor="hand2")
+        self.sys_btn.pack(fill="x", padx=16, pady=(6, 12))
+        self.sys_busy = False
+
         # Ayarlar
         opts = tk.Frame(r, bg=BG)
         opts.pack(fill="x", pady=(4, 4), **pad)
@@ -314,7 +382,7 @@ class App:
         # Günlük
         tk.Label(r, text="Günlük", bg=BG, fg=MUTED, font=("Sans", 9, "bold"),
                  anchor="w").pack(fill="x", pady=(10, 2), **pad)
-        self.log_box = tk.Text(r, height=7, bg=PANEL, fg=FG, relief="flat", bd=0,
+        self.log_box = tk.Text(r, height=4, bg=PANEL, fg=FG, relief="flat", bd=0,
                                font=("Monospace", 9), wrap="word", state="disabled",
                                highlightthickness=0, padx=8, pady=6)
         self.log_box.pack(fill="both", expand=True, **pad)
@@ -338,9 +406,58 @@ class App:
                     self._append_log(data)
                 elif kind == "update_done":
                     self.on_update_done(*data)
+                elif kind == "system_done":
+                    self.on_system_done(*data)
         except queue.Empty:
             pass
         self.root.after(150, self.process_events)
+
+    def refresh_system(self):
+        if not system_mode_supported() or self.sys_busy:
+            return
+        state = system_state()
+        if state == "acik":
+            color, btn = GREEN, "Kapat"
+            text = ("Açık. Bilgisayar açılınca kendiliğinden başlar; Discord, Roblox ve "
+                    "tarayıcılar ayar gerekmeden engelsiz çalışır.")
+            if system_outdated():
+                btn, text = "Güncelle", "Yeni sürüm var. Sistem modunu güncellemek için tıklayın."
+        elif state == "kapali":
+            color, btn = RED, "Aç"
+            text = "Kurulu ama kapalı."
+        else:
+            color, btn = MUTED, "Kur ve aç"
+            text = ("Bir kere kurun, her zaman çalışsın: bu pencereyi açmanız bile gerekmez. "
+                    "Kurulumda şifreniz istenir.")
+        self.sys_state = state
+        self.sys_dot.itemconfig(self.sys_dot_id, fill=color)
+        self.sys_lbl.config(text=text)
+        self.sys_btn.config(text=btn, state="normal")
+
+    def system_action(self):
+        if self.sys_busy:
+            return
+        label = self.sys_btn.cget("text")
+        args = {"Kapat": ("--kapat",), "Aç": ("--ac",)}.get(label, ())
+        if label == "Kapat" and not messagebox.askyesno(
+                "Discord Erişim", "Sistem genelinde engel aşma kapatılsın mı?\n"
+                                  "Bilgisayar açılınca da başlamaz."):
+            return
+        self.sys_busy = True
+        self.sys_btn.config(state="disabled", text="Bekleyin…")
+        self.log({"Kapat": "Sistem modu kapatılıyor…", "Aç": "Sistem modu açılıyor…"}
+                 .get(label, "Sistem modu kuruluyor (şifre penceresi açılacak)…"))
+
+        def work():
+            ok, msg = run_as_root(*args)
+            self.events.put(("system_done", (ok, msg)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_system_done(self, ok, msg):
+        self.sys_busy = False
+        self.log(msg if ok else "Sistem modu: " + msg)
+        self.refresh_system()
 
     def refresh_status(self):
         port = self.settings["port"]
@@ -474,6 +591,7 @@ class App:
         self.upd_btn.config(state="normal", text="Güncellemeleri denetle")
         self.log(msg)
         self.ver_lbl.config(text=f"Sürüm: {current_version()}")
+        self.refresh_system()
         if status == "guncellendi" and restart:
             self.log("Yeni sürüm 3 saniye içinde başlatılıyor…")
             self.root.after(3000, self.restart)

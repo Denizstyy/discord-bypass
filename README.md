@@ -29,6 +29,21 @@ indirip kendini yeniden başlatır (Discord'un bağlantısı kesilmez). Arayüzd
 Güncelleme, DNS engeline takılmamak için uygulamanın kendi proxy'si üzerinden yapılır.
 Kaldırmak için: `~/discord-bypass/linux_kur.sh --kaldir`
 
+### Sistem genelinde mod (VPN gibi) — önerilen
+Bir kere kurun, her zaman çalışsın: bilgisayar açılınca kendiliğinden başlar, arayüzü açmanız bile gerekmez.
+Discord, Roblox (Sober), tarayıcılar ve diğer bütün uygulamalar hiçbir ayar gerekmeden engelsiz çalışır.
+
+Arayüzde **Sistem genelinde (VPN gibi) → Kur ve aç**'a basın (şifreniz istenir) ya da terminalden:
+```
+sudo bash ~/discord-bypass/sistem_kur.sh
+```
+Kapatmak: `sudo bash sistem_kur.sh --kapat` · Tamamen kaldırmak: `sudo bash sistem_kur.sh --kaldir`
+
+**Nasıl çalışır:** Bütün DNS sorguları yerel bir şifreli DNS (DoH) sunucusuna yönlendirilir (nftables).
+Discord/Roblox alan adlarının IP'leri bir kümeye eklenir ve **yalnızca bu IP'lere giden** HTTPS bağlantıları
+ilk paketi parçalayan yerel proxy'den geçer; diğer bütün trafik dokunulmadan gider, internet yavaşlamaz.
+Ek alan adları için: `/etc/discord-erisim/alanlar.txt`. Hizmet durursa kurallar kendiliğinden kalkar.
+
 ### Roblox (Sober)
 Linux'ta Roblox'u [Sober](https://flathub.org/apps/org.vinegarhq.Sober) ile oynuyorsanız arayüzdeki
 **Roblox'u aç (Sober)** düğmesi Sober'ı engel aşma proxy'si ayarlarıyla başlatır.

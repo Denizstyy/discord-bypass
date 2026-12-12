@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Sistem genelinde (VPN gibi) engel aşmayı kurar. Bilgisayar açılınca kendiliğinden başlar;
+# Discord, Roblox (Sober), tarayıcılar... hiçbir ayar gerekmeden engelsiz çalışır.
+#
+#   sudo bash sistem_kur.sh            -> kur / güncelle ve aç
+#   sudo bash sistem_kur.sh --kapat    -> kapat (kurulu kalır)
+#   sudo bash sistem_kur.sh --ac       -> yeniden aç
+#   sudo bash sistem_kur.sh --kaldir   -> tamamen kaldır
+set -e
+SRC="$(cd "$(dirname "$0")" && pwd)"
+DEST="/opt/discord-erisim"
+UNIT="/etc/systemd/system/discord-erisim.service"
+CONF_DIR="/etc/discord-erisim"
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo bash "$0" "$@"
+fi
+
+case "$1" in
+    --kapat)
+        systemctl disable --now discord-erisim
+        echo "Sistem genelinde engel aşma kapatıldı."
+        exit 0 ;;
+    --ac)
+        systemctl enable --now discord-erisim
+        echo "Sistem genelinde engel aşma açıldı."
+        exit 0 ;;
+    --kaldir)
+        systemctl disable --now discord-erisim 2>/dev/null || true
+        rm -f "$UNIT"
+        systemctl daemon-reload
+        if [ -f "$DEST/discord_sistem.py" ]; then
+            /usr/bin/python3 "$DEST/discord_sistem.py" --temizle || true
+        fi
+        rm -rf "$DEST"
+        echo "Sistem genelinde engel aşma kaldırıldı. ($CONF_DIR/alanlar.txt bırakıldı.)"
+        exit 0 ;;
+esac
+
+if ! command -v systemctl >/dev/null; then
+    echo "Bu mod systemd gerektirir."
+    exit 1
+fi
+
+if ! command -v nft >/dev/null; then
+    echo "nftables kuruluyor..."
+    if command -v apt >/dev/null; then apt install -y nftables
+    elif command -v dnf >/dev/null; then dnf install -y nftables
+    elif command -v pacman >/dev/null; then pacman -S --noconfirm nftables
+    elif command -v zypper >/dev/null; then zypper install -y nftables
+    fi
+    command -v nft >/dev/null || { echo "nftables kurulamadı."; exit 1; }
+fi
+
+install -d "$DEST"
+install -m 644 "$SRC/discord_bypass.py" "$SRC/discord_sistem.py" "$DEST/"
+
+install -d "$CONF_DIR"
+if [ ! -f "$CONF_DIR/alanlar.txt" ]; then
+    cat > "$CONF_DIR/alanlar.txt" <<'EOF'
+# Engeli aşılacak ek alan adları (her satıra bir tane; alt alan adları dahil edilir).
+# Discord ve Roblox zaten varsayılan olarak ekli. Değiştirdikten sonra:
+#   sudo systemctl restart discord-erisim
+EOF
+fi
+
+cat > "$UNIT" <<EOF
+[Unit]
+Description=Discord Erişim (sistem genelinde engel aşma)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 $DEST/discord_sistem.py
+# Ne olursa olsun kurallar kalkar; böylece hizmet çökerse internet kesilmez
+ExecStopPost=/usr/bin/python3 $DEST/discord_sistem.py --temizle
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable discord-erisim >/dev/null 2>&1
+systemctl restart discord-erisim
+sleep 2
+if systemctl is-active --quiet discord-erisim; then
+    echo "Kuruldu ve açıldı! Bilgisayar her açıldığında kendiliğinden çalışacak."
+    echo "Discord, Roblox ve tarayıcıları normal şekilde açabilirsiniz."
+else
+    echo "Hizmet başlatılamadı. Son kayıtlar:"
+    journalctl -u discord-erisim -n 20 --no-pager
+    exit 1
+fi
