@@ -34,15 +34,18 @@ DEFAULTS = {
 }
 UPDATE_INTERVAL = 6 * 3600    # saniye
 
-# Renkler (Android uygulamasıyla aynı)
-BG = "#101418"
-PANEL = "#1A2027"
-FG = "#E8EAED"
-MUTED = "#8B949E"
-YELLOW = "#FFD84A"
+# Renkler: Android uygulamasıyla aynı aile (beyaz zemin, sinyal sarısı, mürekkep)
+BG = "#FFFFFF"
+PANEL = "#F4F6F8"
+LINE = "#DFE3E8"
 INK = "#101418"
-GREEN = "#3FB950"
-RED = "#F85149"
+MUTED = "#4B5866"
+OFF = "#9AA4AF"
+YELLOW = "#FFD84A"
+YELLOW_HOVER = "#FFE27A"
+YELLOW_SUB = "#5C4D10"   # sarı zemin üstünde ikincil yazı
+OK = "#0A7A4B"
+ERR = "#C2261B"
 
 
 def load_settings():
@@ -136,7 +139,7 @@ def git(*args, proxy_port=None, timeout=90):
 
 def current_version():
     try:
-        code, out, _ = git("log", "-1", "--format=%h · %cd", "--date=format:%d.%m.%Y", timeout=5)
+        code, out, _ = git("log", "-1", "--format=%h (%cd)", "--date=format:%d.%m.%Y", timeout=5)
         return out if code == 0 else "bilinmiyor"
     except Exception:
         return "bilinmiyor"
@@ -237,6 +240,216 @@ def run_as_root(*args):
     return r.returncode == 0, (out[-1] if out else "Bitti.")
 
 
+# ------------------------------------------------------------------ Görsel parçalar --
+
+def pick_font(*names):
+    import tkinter.font as tkfont
+    have = set(tkfont.families())
+    for n in names:
+        if n in have:
+            return n
+    return "Sans"
+
+
+def rrect(c, x1, y1, x2, y2, r, **kw):
+    """Canvas üzerinde yuvarlatılmış dikdörtgen."""
+    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
+           x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+    return c.create_polygon(pts, smooth=True, **kw)
+
+
+class Btn(tk.Canvas):
+    """Yuvarlatılmış düğme. kind: 'primary' (sarı) ya da 'ghost' (çerçeveli)."""
+
+    def __init__(self, master, text, command, kind="ghost", height=40, font=None):
+        super().__init__(master, height=height, bg=master["bg"], highlightthickness=0,
+                         bd=0, takefocus=1, cursor="hand2")
+        self.text, self.command, self.kind = text, command, kind
+        self.font = font
+        self.hover = self.focus = False
+        self.enabled = True
+        for ev, fn in (("<Configure>", lambda e: self.draw()),
+                       ("<Enter>", lambda e: self._set("hover", True)),
+                       ("<Leave>", lambda e: self._set("hover", False)),
+                       ("<FocusIn>", lambda e: self._set("focus", True)),
+                       ("<FocusOut>", lambda e: self._set("focus", False)),
+                       ("<ButtonRelease-1>", self._click),
+                       ("<Return>", self._click), ("<space>", self._click)):
+            self.bind(ev, fn)
+
+    def _set(self, k, v):
+        setattr(self, k, v)
+        self.draw()
+
+    def _click(self, _e=None):
+        if self.enabled and self.command:
+            self.command()
+
+    def configure_btn(self, text=None, enabled=None):
+        if text is not None:
+            self.text = text
+        if enabled is not None:
+            self.enabled = enabled
+            self.config(cursor="hand2" if enabled else "arrow")
+        self.draw()
+
+    def draw(self):
+        self.delete("all")
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 4:
+            return
+        if self.kind == "primary":
+            fill = YELLOW_HOVER if self.hover and self.enabled else YELLOW
+            outline, fg = fill, INK
+        else:
+            fill = PANEL if self.hover and self.enabled else BG
+            outline, fg = (INK if self.hover and self.enabled else LINE), INK
+        if not self.enabled:
+            fill, outline, fg = BG, LINE, OFF
+        rrect(self, 1, 1, w - 1, h - 1, 12, fill=fill, outline=outline, width=1.5)
+        if self.focus:
+            rrect(self, 3, 3, w - 3, h - 3, 10, fill="", outline=INK, width=2)
+        self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=self.font)
+
+
+class Switch(tk.Canvas):
+    """Açma/kapama anahtarı."""
+
+    def __init__(self, master, value, command):
+        super().__init__(master, width=46, height=26, bg=master["bg"], highlightthickness=0,
+                         bd=0, takefocus=1, cursor="hand2")
+        self.value, self.command, self.focus = value, command, False
+        self.enabled = True
+        self.bind("<ButtonRelease-1>", self._toggle)
+        self.bind("<space>", self._toggle)
+        self.bind("<Return>", self._toggle)
+        self.bind("<FocusIn>", lambda e: self._f(True))
+        self.bind("<FocusOut>", lambda e: self._f(False))
+        self.draw()
+
+    def _f(self, v):
+        self.focus = v
+        self.draw()
+
+    def _toggle(self, _e=None):
+        if not self.enabled:
+            return
+        self.value = not self.value
+        self.draw()
+        self.command(self.value)
+
+    def set(self, v, enabled=True):
+        self.value, self.enabled = bool(v), enabled
+        self.draw()
+
+    def draw(self):
+        self.delete("all")
+        on = self.value
+        track = INK if on else LINE
+        if not self.enabled:
+            track = PANEL
+        rrect(self, 2, 3, 44, 23, 10, fill=track, outline=track)
+        x = 34 if on else 12
+        self.create_oval(x - 8, 5, x + 8, 21, fill=BG, outline=BG)
+        if self.focus:
+            rrect(self, 0, 1, 46, 25, 12, fill="", outline=YELLOW if on else INK, width=2)
+
+
+class StatusTile(tk.Canvas):
+    """Logodaki üç çubuk, durumun kendisi: kapalıyken boş, açıkken sarı zeminde dolu."""
+
+    # Logodaki çubuklar (108'lik görüntü alanında x1, x2; y 44..64)
+    PILLS = ((33, 46), (50, 58), (62, 75))
+
+    def __init__(self, master, command, fonts):
+        super().__init__(master, height=140, bg=master["bg"], highlightthickness=0, bd=0,
+                         takefocus=1, cursor="hand2")
+        self.command, self.fonts = command, fonts
+        self.state, self.title, self.sub = "off", "", ""
+        self.lit = 3          # açılış animasyonunda yanan çubuk sayısı
+        self.pulse = 0        # meşgulken yanan çubuk
+        self.hover = self.focus = False
+        self._anim = None
+        for ev, fn in (("<Configure>", lambda e: self.draw()),
+                       ("<Enter>", lambda e: self._set("hover", True)),
+                       ("<Leave>", lambda e: self._set("hover", False)),
+                       ("<FocusIn>", lambda e: self._set("focus", True)),
+                       ("<FocusOut>", lambda e: self._set("focus", False)),
+                       ("<ButtonRelease-1>", lambda e: self.command()),
+                       ("<Return>", lambda e: self.command()),
+                       ("<space>", lambda e: self.command())):
+            self.bind(ev, fn)
+
+    def _set(self, k, v):
+        setattr(self, k, v)
+        self.draw()
+
+    def show(self, state, title, sub):
+        """state: 'on' | 'off' | 'busy' | 'error'"""
+        turning_on = state == "on" and self.state != "on"
+        self.state, self.title, self.sub = state, title, sub
+        if self._anim:
+            self.after_cancel(self._anim)
+            self._anim = None
+        if turning_on:
+            self.lit = 0
+            self._light_up()
+        elif state == "busy":
+            self._pulse()
+        else:
+            self.lit = 3
+            self.draw()
+
+    def _light_up(self):
+        # Tek hareket: açılınca çubuklar soldan sağa sırayla yanar
+        self.lit += 1
+        self.draw()
+        if self.lit < 3:
+            self._anim = self.after(130, self._light_up)
+        else:
+            self._anim = None
+
+    def _pulse(self):
+        self.pulse = (self.pulse + 1) % 3
+        self.draw()
+        self._anim = self.after(260, self._pulse)
+
+    def draw(self):
+        self.delete("all")
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 10:
+            return
+        on = self.state == "on"
+        fill = YELLOW if on else PANEL
+        outline = INK if (self.hover or self.focus) else (YELLOW if on else LINE)
+        rrect(self, 1, 1, w - 1, h - 1, 22, fill=fill, outline=outline,
+              width=2 if (self.hover or self.focus) else 1.5)
+
+        # Üç çubuk: 46x46'lık logo alanından ölçeklenir
+        s, ox, oy = 2.0, 28, h / 2
+        for i, (x1, x2) in enumerate(self.PILLS):
+            X1, X2 = ox + (x1 - 33) * s, ox + (x2 - 33) * s
+            Y1, Y2 = oy - 10 * s, oy + 10 * s
+            if self.state == "busy":
+                lit = i == self.pulse
+                rrect(self, X1, Y1, X2, Y2, 4 * s, fill=YELLOW if lit else BG,
+                      outline=INK if lit else OFF, width=2)
+            elif on:
+                lit = i < self.lit
+                rrect(self, X1, Y1, X2, Y2, 4 * s, fill=INK if lit else YELLOW,
+                      outline=INK, width=2)
+            else:
+                rrect(self, X1, Y1, X2, Y2, 4 * s, fill="",
+                      outline=ERR if self.state == "error" else OFF, width=2)
+
+        tx = ox + 42 * s + 26
+        self.create_text(tx, oy - 22, text=self.title, anchor="w", fill=INK,
+                         font=self.fonts["display"])
+        self.create_text(tx, oy + 2, text=self.sub, anchor="nw", width=w - tx - 20,
+                         fill=YELLOW_SUB if on else MUTED, font=self.fonts["small"])
+
+
 # ----------------------------------------------------------------------- Arayüz --
 
 class App:
@@ -246,12 +459,27 @@ class App:
         self.proxy = ProxyRunner()
         self.events = queue.Queue()
         self.updating = False
+        self.sys_busy = False
+        self.sys_state = "yok"
+
+        family = pick_font("Inter", "Ubuntu", "Cantarell", "Noto Sans", "DejaVu Sans")
+        display = pick_font("Inter Display", family)
+        self.fonts = {
+            "title": (display, 17, "bold"),
+            "display": (display, 22, "bold"),
+            "section": (family, 11, "bold"),
+            "body": (family, 10),
+            "body_b": (family, 10, "bold"),
+            "small": (family, 9),
+            "link": (family, 9, "underline"),
+        }
 
         root.title("Discord Erişim")
         root.configure(bg=BG)
-        root.geometry("420x780")
-        root.minsize(380, 500)
+        root.geometry("440x760")
+        root.minsize(400, 640)
         icon_path = os.path.join(DIR, "icons", "discord-erisim.png")
+        self.icon = None
         if os.path.exists(icon_path):
             try:
                 self.icon = tk.PhotoImage(file=icon_path)
@@ -261,157 +489,128 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         self.build()
-        self.refresh_status()
-        self.refresh_system()
+        self.refresh()
         root.after(100, self.process_events)
 
         if "--resume" in sys.argv:
             # Güncelleme sonrası yeniden başlatma: proxy'yi sürdür, Discord'u tekrar açma
             root.after(200, lambda: self.start(open_discord=False))
-        elif self.settings["auto_start"]:
+        elif self.settings["auto_start"] and not self.system_on():
             root.after(200, lambda: self.start(open_discord=self.settings["open_discord"]))
         if self.settings["auto_update"]:
             root.after(3000, self.update_check)
         root.after(UPDATE_INTERVAL * 1000, self.periodic_update)
 
-    # ---- yerleşim
+    # ------------------------------------------------------------------ yerleşim --
+    def label(self, master, text, font="body", fg=INK, **kw):
+        return tk.Label(master, text=text, bg=master["bg"], fg=fg, font=self.fonts[font],
+                        anchor="w", justify="left", **kw)
+
+    def rule(self, master):
+        tk.Frame(master, bg=LINE, height=1).pack(fill="x")
+
+    def switch_row(self, master, title, sub, value, command):
+        row = tk.Frame(master, bg=BG)
+        row.pack(fill="x", pady=8)
+        sw = Switch(row, value, command)
+        sw.pack(side="right", padx=(12, 0))
+        texts = tk.Frame(row, bg=BG)
+        texts.pack(side="left", fill="x", expand=True)
+        self.label(texts, title, "body").pack(fill="x")
+        sub_lbl = None
+        if sub:
+            sub_lbl = self.label(texts, sub, "small", fg=MUTED, wraplength=320)
+            sub_lbl.pack(fill="x")
+        return sw, sub_lbl
+
     def build(self):
         r = self.root
-        pad = {"padx": 20}
+        outer = tk.Frame(r, bg=BG)
+        outer.pack(fill="both", expand=True, padx=24, pady=(20, 14))
 
-        head = tk.Frame(r, bg=BG)
-        head.pack(fill="x", pady=(20, 10), **pad)
-        if getattr(self, "icon", None):
-            small = self.icon.subsample(max(1, self.icon.width() // 48))
-            self.head_icon = small
-            tk.Label(head, image=small, bg=BG).pack(side="left")
+        # Başlık
+        head = tk.Frame(outer, bg=BG)
+        head.pack(fill="x")
+        if self.icon:
+            self.head_icon = self.icon.subsample(max(1, self.icon.width() // 40))
+            tk.Label(head, image=self.head_icon, bg=BG).pack(side="left")
         titles = tk.Frame(head, bg=BG)
         titles.pack(side="left", padx=12)
-        tk.Label(titles, text="Discord Erişim", bg=BG, fg=FG,
-                 font=("Sans", 16, "bold")).pack(anchor="w")
-        tk.Label(titles, text="Şifreli DNS + SNI parçalama", bg=BG, fg=MUTED,
-                 font=("Sans", 9)).pack(anchor="w")
+        self.label(titles, "Discord Erişim", "title").pack(fill="x")
+        self.label(titles, "Engelli siteleri ve uygulamaları açar", "small", fg=MUTED).pack(fill="x")
 
-        # Durum kartı
-        card = tk.Frame(r, bg=PANEL)
-        card.pack(fill="x", pady=10, **pad)
-        row = tk.Frame(card, bg=PANEL)
-        row.pack(fill="x", padx=16, pady=(16, 4))
-        self.dot = tk.Canvas(row, width=14, height=14, bg=PANEL, highlightthickness=0)
-        self.dot.pack(side="left")
-        self.dot_id = self.dot.create_oval(2, 2, 12, 12, fill=RED, outline="")
-        self.status_lbl = tk.Label(row, text="", bg=PANEL, fg=FG, font=("Sans", 12, "bold"))
-        self.status_lbl.pack(side="left", padx=8)
-        self.detail_lbl = tk.Label(card, text="", bg=PANEL, fg=MUTED, font=("Sans", 9),
-                                   justify="left", anchor="w")
-        self.detail_lbl.pack(fill="x", padx=16, pady=(0, 12))
+        # Durum kutusu: ana eylem
+        self.tile = StatusTile(outer, self.tile_action, self.fonts)
+        self.tile.pack(fill="x", pady=(18, 6))
+        self.tile_hint = self.label(outer, "", "small", fg=MUTED)
+        self.tile_hint.pack(fill="x")
 
-        self.main_btn = tk.Button(card, text="", command=self.toggle, bg=YELLOW, fg=INK,
-                                  activebackground="#FFE27A", activeforeground=INK,
-                                  relief="flat", bd=0, font=("Sans", 12, "bold"),
-                                  cursor="hand2", height=2, highlightthickness=0)
-        self.main_btn.pack(fill="x", padx=16, pady=(0, 8))
-        self.discord_btn = tk.Button(card, text="Discord'u aç", command=self.open_discord,
-                                     bg=PANEL, fg=YELLOW, activebackground=BG,
-                                     activeforeground=YELLOW, relief="solid", bd=1,
-                                     highlightbackground=YELLOW, font=("Sans", 10, "bold"),
-                                     cursor="hand2")
-        self.discord_btn.pack(fill="x", padx=16, pady=(0, 8))
-        self.roblox_btn = tk.Button(card, text="Roblox'u aç (Sober)", command=self.open_roblox,
-                                    bg=PANEL, fg=YELLOW, activebackground=BG,
-                                    activeforeground=YELLOW, relief="solid", bd=1,
-                                    highlightbackground=YELLOW, font=("Sans", 10, "bold"),
-                                    cursor="hand2")
-        self.roblox_btn.pack(fill="x", padx=16, pady=(0, 10))
-
-        tk.Label(card, text="Tarayıcıda aç", bg=PANEL, fg=MUTED, font=("Sans", 9, "bold"),
-                 anchor="w").pack(fill="x", padx=16)
-        web = tk.Frame(card, bg=PANEL)
-        web.pack(fill="x", padx=16, pady=(4, 16))
-        self.web_btns = []
-        for i, (label, url) in enumerate((("discord.com", "https://discord.com/app"),
-                                          ("roblox.com", "https://www.roblox.com"))):
-            b = tk.Button(web, text=label, command=lambda u=url: self.open_web(u),
-                          bg=PANEL, fg=YELLOW, activebackground=BG, activeforeground=YELLOW,
-                          relief="solid", bd=1, highlightbackground=YELLOW,
-                          font=("Sans", 10, "bold"), cursor="hand2")
-            b.grid(row=0, column=i, sticky="ew", padx=(0, 4) if i == 0 else (4, 0))
-            web.columnconfigure(i, weight=1)
-            self.web_btns.append(b)
-
-        # Sistem genelinde mod kartı
-        self.sys_card = tk.Frame(r, bg=PANEL)
+        # Sistem modu ayarı
+        self.sys_frame = tk.Frame(outer, bg=BG)
         if system_mode_supported():
-            self.sys_card.pack(fill="x", pady=(0, 6), **pad)
-        srow = tk.Frame(self.sys_card, bg=PANEL)
-        srow.pack(fill="x", padx=16, pady=(12, 2))
-        self.sys_dot = tk.Canvas(srow, width=14, height=14, bg=PANEL, highlightthickness=0)
-        self.sys_dot.pack(side="left")
-        self.sys_dot_id = self.sys_dot.create_oval(2, 2, 12, 12, fill=MUTED, outline="")
-        tk.Label(srow, text="Sistem genelinde (VPN gibi)", bg=PANEL, fg=FG,
-                 font=("Sans", 11, "bold")).pack(side="left", padx=8)
-        self.sys_lbl = tk.Label(self.sys_card, text="", bg=PANEL, fg=MUTED, font=("Sans", 9),
-                                justify="left", anchor="w", wraplength=330)
-        self.sys_lbl.pack(fill="x", padx=16)
-        self.sys_btn = tk.Button(self.sys_card, text="", command=self.system_action,
-                                 bg=PANEL, fg=YELLOW, activebackground=BG,
-                                 activeforeground=YELLOW, relief="solid", bd=1,
-                                 highlightbackground=YELLOW, font=("Sans", 10, "bold"),
-                                 cursor="hand2")
-        self.sys_all = tk.BooleanVar(value=system_mode() == "hepsi")
-        self.sys_all_chk = tk.Checkbutton(
-            self.sys_card, text="Engelli tüm siteler (önerilen)",
-            variable=self.sys_all, command=self.system_mode_changed, bg=PANEL, fg=FG,
-            selectcolor=BG, activebackground=PANEL, activeforeground=FG,
-            highlightthickness=0, bd=0, font=("Sans", 9), anchor="w")
-        self.sys_all_chk.pack(fill="x", padx=14, pady=(4, 0))
-        self.sys_btn.pack(fill="x", padx=16, pady=(6, 12))
-        self.sys_busy = False
+            self.sys_frame.pack(fill="x", pady=(6, 0))
+        self.sys_all_sw, _ = self.switch_row(
+            self.sys_frame, "Engelli tüm siteler",
+            "Kapalıyken yalnızca Discord ve Roblox", system_mode() == "hepsi",
+            self.system_mode_changed)
+        self.sys_update_btn = Btn(self.sys_frame, "Sistem modunu güncelle", self.system_update,
+                                  "primary", height=36, font=self.fonts["body_b"])
 
-        # Ayarlar
-        opts = tk.Frame(r, bg=BG)
-        opts.pack(fill="x", pady=(4, 4), **pad)
-        self.vars = {}
-        for key, text in (("auto_start", "Açılışta engel aşmayı başlat"),
-                          ("open_discord", "Açılışta Discord'u da aç"),
-                          ("auto_update", "Güncellemeleri otomatik yükle")):
-            v = tk.BooleanVar(value=self.settings[key])
-            self.vars[key] = v
-            tk.Checkbutton(opts, text=text, variable=v, command=self.save_opts,
-                           bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG,
-                           activeforeground=FG, highlightthickness=0, bd=0,
-                           font=("Sans", 10), anchor="w").pack(fill="x", pady=1)
+        # Uygulamalar ve siteler
+        self.label(outer, "Aç", "section").pack(fill="x", pady=(14, 6))
+        grid = tk.Frame(outer, bg=BG)
+        grid.pack(fill="x")
+        items = (("Discord", self.open_discord), ("Roblox", self.open_roblox),
+                 ("discord.com", lambda: self.open_web("https://discord.com/app")),
+                 ("roblox.com", lambda: self.open_web("https://www.roblox.com")))
+        for i, (text, fn) in enumerate(items):
+            b = Btn(grid, text, fn, "ghost", height=42, font=self.fonts["body_b"])
+            b.grid(row=i // 2, column=i % 2, sticky="ew",
+                   padx=(0, 5) if i % 2 == 0 else (5, 0), pady=(0, 10))
+        grid.columnconfigure(0, weight=1)
+        grid.columnconfigure(1, weight=1)
 
-        # Alt bilgi: sürüm + güncelleme
-        foot = tk.Frame(r, bg=BG)
-        foot.pack(side="bottom", fill="x", pady=(8, 14), **pad)
-        self.ver_lbl = tk.Label(foot, text=f"Sürüm: {current_version()}", bg=BG, fg=MUTED,
-                                font=("Sans", 9))
+        # Kurulumsuz (geçici) kullanım ve ayarlar
+        self.label(outer, "Kurulumsuz kullanım", "section").pack(fill="x", pady=(6, 0))
+        self.local_sw, self.local_sub = self.switch_row(
+            outer, "Geçici engel aşma", "Yalnızca bu pencere açıkken çalışır", False,
+            self.local_toggle)
+        self.rule(outer)
+        self.opt_sw = {}
+        for key, title in (("auto_start", "Pencere açılınca geçici engel aşmayı başlat"),
+                           ("open_discord", "Başlatınca Discord'u da aç")):
+            self.opt_sw[key], _ = self.switch_row(outer, title, None, self.settings[key],
+                                                  lambda v, k=key: self.save_opt(k, v))
+            self.rule(outer)
+        self.opt_sw["auto_update"], _ = self.switch_row(
+            outer, "Güncellemeleri otomatik yükle", None, self.settings["auto_update"],
+            lambda v: self.save_opt("auto_update", v))
+
+        # Alt bilgi
+        foot = tk.Frame(outer, bg=BG)
+        foot.pack(side="bottom", fill="x", pady=(8, 0))
+        self.ver_lbl = self.label(foot, f"Sürüm {current_version()}", "small", fg=MUTED)
         self.ver_lbl.pack(side="left")
-        self.upd_btn = tk.Button(foot, text="Güncellemeleri denetle", command=self.update_check,
-                                 bg=BG, fg=YELLOW, activebackground=BG, activeforeground=YELLOW,
-                                 relief="flat", bd=0, font=("Sans", 9, "underline"),
-                                 cursor="hand2", highlightthickness=0)
-        self.upd_btn.pack(side="right")
+        self.upd_link = tk.Label(foot, text="Güncellemeleri denetle", bg=BG, fg=INK,
+                                 font=self.fonts["link"], cursor="hand2", takefocus=1)
+        self.upd_link.pack(side="right")
+        self.upd_link.bind("<Button-1>", lambda e: self.update_check())
+        self.upd_link.bind("<Return>", lambda e: self.update_check())
 
-        # Günlük
-        tk.Label(r, text="Günlük", bg=BG, fg=MUTED, font=("Sans", 9, "bold"),
-                 anchor="w").pack(fill="x", pady=(10, 2), **pad)
-        self.log_box = tk.Text(r, height=4, bg=PANEL, fg=FG, relief="flat", bd=0,
-                               font=("Monospace", 9), wrap="word", state="disabled",
-                               highlightthickness=0, padx=8, pady=6)
-        self.log_box.pack(fill="both", expand=True, **pad)
+        # Son olay (günlük): tek satır, son mesaj
+        self.log_lbl = self.label(outer, "", "small", fg=MUTED, wraplength=380)
+        self.log_lbl.pack(side="bottom", fill="x", pady=(10, 0))
+        self.log_lines = []
 
-    # ---- yardımcılar
+    # ---------------------------------------------------------------- yardımcılar --
     def log(self, msg):
         """Herhangi bir iş parçacığından güvenle çağrılabilir."""
         self.events.put(("log", msg))
 
     def _append_log(self, msg):
-        self.log_box.configure(state="normal")
-        self.log_box.insert("end", time.strftime("%H:%M  ") + msg + "\n")
-        self.log_box.see("end")
-        self.log_box.configure(state="disabled")
+        print(time.strftime("%H:%M:%S ") + msg, flush=True)
+        self.log_lines = (self.log_lines + [time.strftime("%H:%M  ") + msg])[-2:]
+        self.log_lbl.config(text="\n".join(self.log_lines))
 
     def process_events(self):
         try:
@@ -427,47 +626,87 @@ class App:
             pass
         self.root.after(150, self.process_events)
 
-    def refresh_system(self):
-        if not system_mode_supported() or self.sys_busy:
-            return
-        state = system_state()
-        if state == "acik":
-            color, btn = GREEN, "Kapat"
-            text = ("Açık. Bilgisayar açılınca kendiliğinden başlar; "
-                    + ("engelli siteler ve uygulamalar" if system_mode() == "hepsi"
-                       else "Discord ve Roblox")
-                    + " ayar gerekmeden engelsiz çalışır.")
-            if system_outdated():
-                btn, text = "Güncelle", "Yeni sürüm var. Sistem modunu güncellemek için tıklayın."
-        elif state == "kapali":
-            color, btn = RED, "Aç"
-            text = "Kurulu ama kapalı."
-        else:
-            color, btn = MUTED, "Kur ve aç"
-            text = ("Bir kere kurun, her zaman çalışsın: bu pencereyi açmanız bile gerekmez. "
-                    "Kurulumda şifreniz istenir.")
-        self.sys_state = state
-        self.sys_all.set(system_mode() == "hepsi")
-        self.sys_dot.itemconfig(self.sys_dot_id, fill=color)
-        self.sys_lbl.config(text=text)
-        self.sys_btn.config(text=btn, state="normal")
-        if not self.proxy.running:
-            self.refresh_status()
+    def system_on(self):
+        return system_mode_supported() and system_state() == "acik"
 
-    def system_action(self):
+    def save_opt(self, key, value):
+        self.settings[key] = value
+        save_settings(self.settings)
+
+    # -------------------------------------------------------------------- durum --
+    def refresh(self):
+        """Durum kutusunu ve satırları güncel duruma göre çizer."""
+        local = self.proxy.running
+        self.local_sw.set(local)
         if self.sys_busy:
             return
-        label = self.sys_btn.cget("text")
-        args = {"Kapat": ("--kapat",), "Aç": ("--ac",)}.get(
-            label, ("--ile-mod", "hepsi" if self.sys_all.get() else "liste"))
-        if label == "Kapat" and not messagebox.askyesno(
-                "Discord Erişim", "Sistem genelinde engel aşma kapatılsın mı?\n"
-                                  "Bilgisayar açılınca da başlamaz."):
+        if system_mode_supported():
+            self.sys_state = system_state()
+            mode_all = system_mode() == "hepsi"
+            self.sys_all_sw.set(mode_all)
+            if self.sys_state == "acik":
+                what = "Engelli siteler ve uygulamalar" if mode_all else "Discord ve Roblox"
+                self.tile.show("on", "Açık", f"{what} açılır. Bilgisayar açılınca "
+                                             "kendiliğinden başlar.")
+                self.tile_hint.config(text="Kapatmak için kutuya tıklayın.")
+            elif self.sys_state == "kapali":
+                self.tile.show("off", "Kapalı", "Kurulu ama kapalı. Açmak için tıklayın.")
+                self.tile_hint.config(text="Açınca bilgisayar her açıldığında kendiliğinden başlar.")
+            else:
+                self.tile.show("off", "Kapalı", "Bir kere kurun, her zaman açık kalsın. "
+                                                "Tıklayınca şifreniz istenir.")
+                self.tile_hint.config(text="Kurmadan denemek için aşağıdaki geçici engel aşmayı açın.")
+            outdated = self.sys_state != "yok" and system_outdated()
+            if outdated and not self.sys_update_btn.winfo_ismapped():
+                self.sys_update_btn.pack(fill="x", pady=(2, 4))
+            elif not outdated and self.sys_update_btn.winfo_ismapped():
+                self.sys_update_btn.pack_forget()
+        else:
+            # systemd yoksa durum kutusu geçici engel aşmayı yönetir
+            if local:
+                self.tile.show("on", "Açık", "Discord ve Roblox'u aşağıdan açın.")
+                self.tile_hint.config(text="Kapatmak için kutuya tıklayın.")
+            else:
+                self.tile.show("off", "Kapalı", "Açmak için tıklayın.")
+                self.tile_hint.config(text="")
+        self.local_sub.config(
+            text=f"Açık, proxy 127.0.0.1:{self.settings['port']}" if local
+            else "Yalnızca bu pencere açıkken çalışır")
+
+    # ------------------------------------------------------------- sistem modu --
+    def tile_action(self):
+        if not system_mode_supported():
+            self.toggle()
             return
+        if self.sys_busy:
+            return
+        if self.sys_state == "acik":
+            if not messagebox.askyesno("Discord Erişim",
+                                       "Engel aşma kapatılsın mı?\n"
+                                       "Bilgisayar açılınca da başlamaz."):
+                return
+            self.run_system(("--kapat",), "Kapatılıyor…")
+        elif self.sys_state == "kapali":
+            self.run_system(("--ac",), "Açılıyor…")
+        else:
+            mode = "hepsi" if self.sys_all_sw.value else "liste"
+            self.run_system(("--ile-mod", mode), "Kuruluyor… şifre penceresi açılacak.")
+
+    def system_update(self):
+        mode = "hepsi" if self.sys_all_sw.value else "liste"
+        self.run_system(("--ile-mod", mode), "Güncelleniyor… şifre penceresi açılacak.")
+
+    def system_mode_changed(self, value):
+        if self.sys_state == "yok":
+            return  # kurulumda seçilen mod kullanılır
+        self.run_system(("--mod", "hepsi" if value else "liste"),
+                        "Mod değiştiriliyor… şifre penceresi açılacak.")
+
+    def run_system(self, args, busy_text):
         self.sys_busy = True
-        self.sys_btn.config(state="disabled", text="Bekleyin…")
-        self.log({"Kapat": "Sistem modu kapatılıyor…", "Aç": "Sistem modu açılıyor…"}
-                 .get(label, "Sistem modu kuruluyor (şifre penceresi açılacak)…"))
+        self.tile.show("busy", "Bekleyin", busy_text)
+        self.tile_hint.config(text="")
+        self.log(busy_text)
 
         def work():
             ok, msg = run_as_root(*args)
@@ -475,98 +714,76 @@ class App:
 
         threading.Thread(target=work, daemon=True).start()
 
-    def system_mode_changed(self):
-        if self.sys_busy:
-            return
-        mode = "hepsi" if self.sys_all.get() else "liste"
-        if system_state() == "yok":
-            return  # kurulumda varsayılan "hepsi"; kurulmadan değiştirmek için root gerekmez
-        self.sys_busy = True
-        self.sys_btn.config(state="disabled", text="Bekleyin…")
-        self.log("Sistem modu değiştiriliyor (şifre penceresi açılacak)…")
-
-        def work():
-            ok, msg = run_as_root("--mod", mode)
-            self.events.put(("system_done", (ok, msg)))
-
-        threading.Thread(target=work, daemon=True).start()
-
     def on_system_done(self, ok, msg):
         self.sys_busy = False
-        self.log(msg if ok else "Sistem modu: " + msg)
-        self.refresh_system()
+        self.log(msg)
+        self.refresh()
+        if not ok:
+            self.tile.show("error", "Olmadı", msg)
 
-    def refresh_status(self):
-        port = self.settings["port"]
-        if self.proxy.running:
-            self.dot.itemconfig(self.dot_id, fill=GREEN)
-            self.status_lbl.config(text="Engel aşma açık")
-            self.detail_lbl.config(text=f"Proxy: 127.0.0.1:{port}\n"
-                                        "Discord ve Roblox'u bu uygulamadan açın.")
-            self.main_btn.config(text="Durdur")
-            self.discord_btn.config(state="normal")
-            self.roblox_btn.config(state="normal")
-            for b in self.web_btns:
-                b.config(state="normal")
+    # ---------------------------------------------------- geçici engel aşma --
+    def local_toggle(self, value):
+        if value:
+            self.start(open_discord=self.settings["open_discord"])
         else:
-            self.dot.itemconfig(self.dot_id, fill=RED)
-            self.status_lbl.config(text="Engel aşma kapalı")
-            if system_mode_supported() and system_state() == "acik":
-                self.status_lbl.config(text="Sistem modu açık")
-                self.dot.itemconfig(self.dot_id, fill=GREEN)
-                self.detail_lbl.config(text="Burayı başlatmanıza gerek yok: Discord ve Roblox'u\n"
-                                            "normal şekilde açabilirsiniz.")
-            else:
-                self.detail_lbl.config(text="Başlatınca Discord engelsiz açılır.\n ")
-            self.main_btn.config(text="Başlat")
-            self.discord_btn.config(state="disabled")
-            self.roblox_btn.config(state="disabled")
-            for b in self.web_btns:
-                b.config(state="disabled")
+            self.toggle()
 
-    def save_opts(self):
-        for k, v in self.vars.items():
-            self.settings[k] = v.get()
-        save_settings(self.settings)
-
-    # ---- eylemler
     def start(self, open_discord=False):
         port = self.settings["port"]
         try:
             self.proxy.start(port)
         except OSError:
             self.log(f"{port} portu kullanımda. Uygulama başka bir pencerede açık olabilir.")
-            self.refresh_status()
+            self.refresh()
             return
-        self.log("Engel aşma başlatıldı.")
-        self.refresh_status()
+        self.log("Geçici engel aşma açıldı.")
+        self.refresh()
         if open_discord:
             self.open_discord()
 
     def stop(self):
         self.proxy.stop()
-        self.log("Engel aşma durduruldu.")
-        self.refresh_status()
+        self.log("Geçici engel aşma kapatıldı.")
+        self.refresh()
 
     def toggle(self):
         if self.proxy.running:
             if self.apps_running() and not messagebox.askyesno(
-                    "Discord Erişim", f"{self.apps_running()} açık. Durdurursan bağlantısı kesilir.\n"
-                                      "Yine de durdurulsun mu?"):
+                    "Discord Erişim", f"{self.apps_running()} açık. Kapatırsan bağlantısı kesilir.\n"
+                                      "Yine de kapatılsın mı?"):
+                self.refresh()
                 return
             self.stop()
         else:
             self.start(open_discord=self.settings["open_discord"])
 
+    # ------------------------------------------------------------- uygulamalar --
+    def ready(self):
+        """Uygulama açmaya hazır mı? 'local' | 'system' | None"""
+        if self.proxy.running:
+            return "local"
+        if self.system_on():
+            return "system"
+        self.log("Önce engel aşmayı açın: yukarıdaki kutuya ya da geçici engel aşmaya tıklayın.")
+        return None
+
     def open_discord(self):
-        if not self.proxy.running:
-            return
-        if sys.platform.startswith("linux") and core.discord_running():
-            self.log("Açık Discord kapatılıp engel aşmayla yeniden açılıyor.")
-            core.kill_discord()
-            self.root.after(1200, self._launch)
-        else:
-            self._launch()
+        how = self.ready()
+        if how == "system":
+            exe = core.find_discord()
+            if not exe:
+                self.log("Discord bulunamadı. Önce Discord'u kurun.")
+                return
+            subprocess.Popen(exe if isinstance(exe, list) else [exe], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.log("Discord açılıyor.")
+        elif how == "local":
+            if sys.platform.startswith("linux") and core.discord_running():
+                self.log("Açık Discord kapatılıp engel aşmayla yeniden açılıyor.")
+                core.kill_discord()
+                self.root.after(1200, self._launch)
+            else:
+                self._launch()
 
     def apps_running(self):
         names = []
@@ -577,23 +794,34 @@ class App:
         return " ve ".join(names)
 
     def open_roblox(self):
-        if not self.proxy.running:
-            return
-        if core.sober_running():
-            self.log("Açık Roblox kapatılıp engel aşmayla yeniden açılıyor.")
-            core.kill_sober()
-            self.root.after(1500, self._launch_roblox)
-        else:
-            self._launch_roblox()
+        how = self.ready()
+        if how == "system":
+            if not core.sober_installed():
+                self.log("Sober bulunamadı. Kurmak için: flatpak install flathub org.vinegarhq.Sober")
+                return
+            subprocess.Popen(["flatpak", "run", core.SOBER_ID], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.log("Roblox (Sober) açılıyor.")
+        elif how == "local":
+            if core.sober_running():
+                self.log("Açık Roblox kapatılıp engel aşmayla yeniden açılıyor.")
+                core.kill_sober()
+                self.root.after(1500, self._launch_roblox)
+            else:
+                self._launch_roblox()
 
     def open_web(self, url):
-        if not self.proxy.running:
-            return
-        name = core.launch_browser(self.settings["port"], url)
-        if name:
-            self.log(f"{url} açılıyor ({name}, ayrı profil).")
-        else:
-            self.log("Tarayıcı bulunamadı (Chrome, Chromium, Brave, Edge, Firefox).")
+        how = self.ready()
+        if how == "system":
+            import webbrowser
+            webbrowser.open(url)
+            self.log(f"{url} açılıyor.")
+        elif how == "local":
+            name = core.launch_browser(self.settings["port"], url)
+            if name:
+                self.log(f"{url} açılıyor ({name}, ayrı profil).")
+            else:
+                self.log("Tarayıcı bulunamadı (Chrome, Chromium, Brave, Edge, Firefox).")
 
     def _launch_roblox(self):
         if core.launch_roblox(self.settings["port"]):
@@ -607,12 +835,12 @@ class App:
         else:
             self.log("Discord bulunamadı. Önce Discord'u kurun.")
 
-    # ---- güncelleme
+    # --------------------------------------------------------------- güncelleme --
     def update_check(self):
         if self.updating:
             return
         self.updating = True
-        self.upd_btn.config(state="disabled", text="Denetleniyor…")
+        self.upd_link.config(text="Denetleniyor…")
         port = self.settings["port"] if self.proxy.running else None
 
         def work():
@@ -631,10 +859,10 @@ class App:
 
     def on_update_done(self, status, msg, restart):
         self.updating = False
-        self.upd_btn.config(state="normal", text="Güncellemeleri denetle")
+        self.upd_link.config(text="Güncellemeleri denetle")
         self.log(msg)
-        self.ver_lbl.config(text=f"Sürüm: {current_version()}")
-        self.refresh_system()
+        self.ver_lbl.config(text=f"Sürüm {current_version()}")
+        self.refresh()
         if status == "guncellendi" and restart:
             self.log("Yeni sürüm 3 saniye içinde başlatılıyor…")
             self.root.after(3000, self.restart)
@@ -652,7 +880,7 @@ class App:
         if running:
             if not messagebox.askyesno(
                     "Discord Erişim",
-                    f"{running} açık. Pencereyi kapatırsan engel aşma durur ve\n"
+                    f"{running} açık. Pencereyi kapatırsan geçici engel aşma durur ve\n"
                     "bağlantısı kesilir. Kapatılsın mı?"):
                 return
         self.proxy.stop()
