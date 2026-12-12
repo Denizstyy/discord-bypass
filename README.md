@@ -84,8 +84,10 @@ her bağlantıyı uygulamanın içindeki yerel SOCKS5 sunucusuna getirir. Bu sun
 - HTTPS bağlantılarının ilk paketini (TLS ClientHello) alan adının ortasından parçalar,
 - sesli sohbet gibi UDP trafiğini olduğu gibi iletir.
 
-Kapsam uygulamadan seçilir: **tüm telefon** (varsayılan) ya da **yalnızca Discord**.
-Bildirim panelindeki "Erişim" kutucuğuyla açılıp kapatılabilir; "Her zaman açık VPN" desteklenir.
+Kapsam uygulamadan seçilir: **tüm telefon** (varsayılan) ya da **yalnızca Discord ve Roblox**.
+Bildirim panelindeki "Erişim" kutucuğuyla açılıp kapatılabilir.
+**Bir kere açın, hep çalışsın:** "Telefon açılınca başlat" anahtarı ya da uygulamadaki düğmeyle açılan
+"Her zaman açık VPN" ayarı. VPN açıkken Discord, Roblox, discord.com ve roblox.com kısayolları görünür.
 
 Repoyu klonlarken alt modülleri de alın: `git clone --recursive …` (ya da `git submodule update --init --recursive`).
 

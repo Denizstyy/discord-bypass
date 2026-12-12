@@ -2,16 +2,20 @@ package io.github.denizstyy.discorderisim
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.RadioButton
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
@@ -28,7 +32,7 @@ class MainActivity : Activity() {
     private lateinit var toggle: Button
     private lateinit var modeAll: RadioButton
     private lateinit var modeDiscord: RadioButton
-    private lateinit var openDiscord: Button
+    private lateinit var shortcuts: View
     private lateinit var dot: View
 
     private val ticker = Handler(Looper.getMainLooper())
@@ -45,7 +49,7 @@ class MainActivity : Activity() {
         toggle = findViewById(R.id.toggle)
         modeAll = findViewById(R.id.mode_all)
         modeDiscord = findViewById(R.id.mode_discord)
-        openDiscord = findViewById(R.id.open_discord)
+        shortcuts = findViewById(R.id.shortcuts)
         dot = findViewById(R.id.dot)
 
         val only = Prefs.onlyDiscord(this)
@@ -68,10 +72,26 @@ class MainActivity : Activity() {
             if (BypassVpnService.state == VpnState.RUNNING) BypassVpnService.stop(this) else requestStart()
         }
 
-        openDiscord.setOnClickListener {
-            val i = packageManager.getLaunchIntentForPackage(BypassVpnService.DISCORD)
-            if (i != null) startActivity(i)
-            else Toast.makeText(this, R.string.no_discord, Toast.LENGTH_LONG).show()
+        findViewById<Button>(R.id.open_discord).setOnClickListener {
+            openApp(BypassVpnService.DISCORD, "Discord")
+        }
+        findViewById<Button>(R.id.open_roblox).setOnClickListener {
+            openApp(BypassVpnService.ROBLOX, "Roblox")
+        }
+        findViewById<Button>(R.id.web_discord).setOnClickListener { openUrl("https://discord.com/app") }
+        findViewById<Button>(R.id.web_roblox).setOnClickListener { openUrl("https://www.roblox.com") }
+
+        val auto = findViewById<Switch>(R.id.autostart)
+        auto.isChecked = Prefs.autostart(this)
+        auto.setOnCheckedChangeListener { _, on ->
+            Prefs.setAutostart(this, on)
+            if (on && VpnService.prepare(this) != null) {
+                Toast.makeText(this, R.string.autostart_need_permission, Toast.LENGTH_LONG).show()
+            }
+        }
+        findViewById<Button>(R.id.always_on).setOnClickListener {
+            try { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+            catch (_: ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
 
         findViewById<Button>(R.id.open_diag).setOnClickListener {
@@ -79,6 +99,26 @@ class MainActivity : Activity() {
         }
 
         if (intent?.getBooleanExtra(EXTRA_AUTOSTART, false) == true) requestStart()
+    }
+
+    /** Uygulamayı açar; yüklü değilse Play Store sayfasını açar. */
+    private fun openApp(pkg: String, name: String) {
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) { startActivity(launch); return }
+        Toast.makeText(this, getString(R.string.not_installed, name), Toast.LENGTH_SHORT).show()
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+        } catch (_: ActivityNotFoundException) {
+            openUrl("https://play.google.com/store/apps/details?id=$pkg")
+        }
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun requestStart() {
@@ -125,7 +165,7 @@ class MainActivity : Activity() {
         toggle.isActivated = running
         dot.isActivated = running
         dot.isSelected = s == VpnState.ERROR
-        openDiscord.visibility = if (running) View.VISIBLE else View.GONE
+        shortcuts.visibility = if (running) View.VISIBLE else View.GONE
         renderTraffic()
     }
 

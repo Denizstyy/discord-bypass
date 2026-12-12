@@ -6,8 +6,9 @@ object Prefs {
     private const val FILE = "ayarlar"
     private const val KEY_ONLY_DISCORD = "sadece_discord"
     private const val KEY_STRATEGY = "yontem"
+    private const val KEY_AUTOSTART = "acilista_baslat"
 
-    /** Varsayılan: tüm telefon. */
+    /** Varsayılan: tüm telefon. true: yalnızca seçili uygulamalar (Discord, Roblox). */
     fun onlyDiscord(ctx: Context): Boolean =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_ONLY_DISCORD, false)
 
@@ -21,5 +22,13 @@ object Prefs {
 
     fun setStrategy(ctx: Context, s: Strategy) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY_STRATEGY, s.key).apply()
+    }
+
+    /** Telefon açılınca (ve uygulama güncellenince) VPN kendiliğinden başlasın mı? */
+    fun autostart(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_AUTOSTART, false)
+
+    fun setAutostart(ctx: Context, value: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTOSTART, value).apply()
     }
 }

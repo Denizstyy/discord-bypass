@@ -38,6 +38,9 @@ class BypassVpnService : VpnService() {
         const val ACTION_START = "start"
         const val ACTION_STOP = "stop"
         const val DISCORD = "com.discord"
+        const val ROBLOX = "com.roblox.client"
+        /** "Yalnızca uygulamalar" kapsamındaki paketler */
+        val APPS = listOf(DISCORD, ROBLOX)
         private const val CHANNEL = "durum"
         private const val NOTIF_ID = 1
         private const val MTU = 8500
@@ -139,9 +142,15 @@ class BypassVpnService : VpnService() {
                 b.addRoute("::", 0)
             }
             if (onlyDiscord) {
-                try {
-                    b.addAllowedApplication(DISCORD)
-                } catch (_: PackageManager.NameNotFoundException) {
+                var added = 0
+                for (pkg in APPS) {
+                    try {
+                        b.addAllowedApplication(pkg); added++
+                    } catch (_: PackageManager.NameNotFoundException) {
+                        // yüklü değil: atla
+                    }
+                }
+                if (added == 0) {
                     s.stop(); socks = null
                     fail(getString(R.string.no_discord_install))
                     return
