@@ -220,6 +220,28 @@ def system_state():
     return "acik" if r.returncode == 0 else "kapali"
 
 
+def system_enabled():
+    """Bilgisayar açılınca başlıyor mu?"""
+    return subprocess.run(["systemctl", "is-enabled", "--quiet", SERVICE]).returncode == 0
+
+
+def system_switch(on):
+    """Açar/kapatır. Kurulumdaki izin kuralı sayesinde şifre sormaz; kapatmak
+    geçicidir, bilgisayar yeniden açılınca kendiliğinden açılır."""
+    if on and not system_enabled():
+        return run_as_root("--ac")
+    try:
+        r = subprocess.run(["systemctl", "start" if on else "stop", SERVICE],
+                           capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return False, "İşlem zaman aşımına uğradı."
+    if r.returncode != 0:
+        return False, (r.stderr.strip().splitlines() or ["İşlem iptal edildi."])[-1]
+    if on:
+        return True, "Engel aşma açıldı."
+    return True, "Engel aşma kapatıldı. Bilgisayar yeniden açılınca kendiliğinden açılır."
+
+
 def system_mode():
     try:
         with open("/etc/discord-erisim/mod", encoding="utf-8") as f:
@@ -695,8 +717,14 @@ class App:
                                              "kendiliğinden başlar.")
                 self.tile_hint.config(text="Kapatmak için kutuya tıklayın.")
             elif self.sys_state == "kapali":
-                self.tile.show("off", "Kapalı", "Kurulu ama kapalı. Açmak için tıklayın.")
-                self.tile_hint.config(text="Açınca bilgisayar her açıldığında kendiliğinden başlar.")
+                if system_enabled():
+                    self.tile.show("off", "Kapalı", "Geçici olarak kapalı. Bilgisayar yeniden "
+                                                    "açılınca kendiliğinden açılır.")
+                    self.tile_hint.config(text="Açmak için kutuya tıklayın.")
+                else:
+                    self.tile.show("off", "Kapalı", "Kurulu ama kapalı. Açmak için tıklayın.")
+                    self.tile_hint.config(
+                        text="Açınca bilgisayar her açıldığında kendiliğinden başlar.")
             else:
                 self.tile.show("off", "Kapalı", "Bir kere kurun, her zaman açık kalsın. "
                                                 "Tıklayınca şifreniz istenir.")
@@ -726,13 +754,9 @@ class App:
         if self.sys_busy:
             return
         if self.sys_state == "acik":
-            if not messagebox.askyesno("Discord Erişim",
-                                       "Engel aşma kapatılsın mı?\n"
-                                       "Bilgisayar açılınca da başlamaz."):
-                return
-            self.run_system(("--kapat",), "Kapatılıyor…")
+            self.run_system(lambda: system_switch(False), "Kapatılıyor…")
         elif self.sys_state == "kapali":
-            self.run_system(("--ac",), "Açılıyor…")
+            self.run_system(lambda: system_switch(True), "Açılıyor…")
         else:
             mode = "hepsi" if self.sys_all_sw.value else "liste"
             self.run_system(("--ile-mod", mode), "Kuruluyor… şifre penceresi açılacak.")
@@ -753,7 +777,7 @@ class App:
         self.log(busy_text)
 
         def work():
-            ok, msg = run_as_root(*args)
+            ok, msg = args() if callable(args) else run_as_root(*args)
             self.events.put(("system_done", (ok, msg)))
 
         threading.Thread(target=work, daemon=True).start()

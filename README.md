@@ -47,11 +47,16 @@ Kapatmak: `sudo bash sistem_kur.sh --kapat` · Tamamen kaldırmak: `sudo bash si
 **Tekrar kurmak gerekmez:** Sistem modu 6 saatte bir GitHub'daki son sürüme kendiliğinden güncellenir
 (`discord-erisim-guncelle.timer`); şifre sormaz, açık/kapalı durumunu değiştirmez.
 
+**Şifresiz aç/kapat:** Pencereden ya da üst çubuk simgesinden açıp kapatmak şifre sormaz (yalnızca bu hizmet
+için bir polkit kuralı eklenir). Böyle kapatmak geçicidir; bilgisayar yeniden açılınca kendiliğinden açılır.
+Kalıcı kapatmak için: `sudo bash sistem_kur.sh --kapat`
+
 **İki mod var** (arayüzdeki "Engelli tüm siteler" kutusu ya da `sudo bash sistem_kur.sh --mod hepsi|liste`):
 - **Tüm siteler (varsayılan):** Bütün DNS sorguları yerel bir şifreli DNS (DoH) sunucusuna yönlendirilir (nftables);
   yerel ağ dışındaki bütün web bağlantıları (TCP 80/443) ilk paketi parçalayan yerel proxy'den geçer
   (HTTPS'te TLS ClientHello, HTTP'de `Host` başlığı bölünür). DNS ve SNI ile engellenen her site açılır.
-  Proxy yalnızca IPv4'ü yakaladığı için bu modda IPv6 adresleri DNS yanıtlarından çıkarılır.
+  IPv6 bağlantılar da aynı proxy'den geçer; yine de güvenlik için IPv6 adresleri DNS yanıtlarından çıkarılır.
+  QUIC (HTTP/3) parçalanamadığı için reddedilir; tarayıcılar hemen normal HTTPS'e geçer.
 - **Liste:** Yalnızca Discord, Roblox ve `/etc/discord-erisim/alanlar.txt`'deki alan adlarının IP'lerine giden
   bağlantılar proxy'den geçer; diğer trafiğe dokunulmaz.
 

@@ -194,9 +194,9 @@ class Tray:
     def toggle(self, *_):
         st = self.current()
         if st == "acik":
-            self.run_root(("--kapat",), "Kapatılıyor…")
+            self.run_root(lambda: gui.system_switch(False), "Kapatılıyor…")
         elif st == "kapali":
-            self.run_root(("--ac",), "Açılıyor…")
+            self.run_root(lambda: gui.system_switch(True), "Açılıyor…")
         elif st == "yok" and gui.system_mode_supported():
             self.run_root(("--ile-mod", "hepsi"), "Kuruluyor…")
         else:
@@ -206,7 +206,9 @@ class Tray:
         self.set_busy(text)
 
         def work():
-            gui.run_as_root(*args)
+            ok, msg = args() if callable(args) else gui.run_as_root(*args)
+            if msg:
+                core.notify(msg)
             GLib.idle_add(self.done)
 
         threading.Thread(target=work, daemon=True).start()

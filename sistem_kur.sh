@@ -18,6 +18,7 @@ DEST="/opt/discord-erisim"
 UNIT="/etc/systemd/system/discord-erisim.service"
 UPD_SERVICE="/etc/systemd/system/discord-erisim-guncelle.service"
 UPD_TIMER="/etc/systemd/system/discord-erisim-guncelle.timer"
+POLKIT_RULE="/etc/polkit-1/rules.d/50-discord-erisim.rules"
 CONF_DIR="/etc/discord-erisim"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -52,7 +53,7 @@ case "$1" in
         exit 0 ;;
     --kaldir)
         systemctl disable --now discord-erisim discord-erisim-guncelle.timer 2>/dev/null || true
-        rm -f "$UNIT" "$UPD_SERVICE" "$UPD_TIMER"
+        rm -f "$UNIT" "$UPD_SERVICE" "$UPD_TIMER" "$POLKIT_RULE"
         systemctl daemon-reload
         if [ -f "$DEST/discord_sistem.py" ]; then
             /usr/bin/python3 "$DEST/discord_sistem.py" --temizle || true
@@ -142,6 +143,26 @@ RandomizedDelaySec=10min
 [Install]
 WantedBy=timers.target
 EOF
+
+# Yönetici grubundaki, ekran başındaki kullanıcı engel aşmayı şifresiz açıp kapatabilsin
+# (yalnızca bu hizmet için başlat/durdur; başka hiçbir şeye izin verilmez)
+if [ -d /etc/polkit-1/rules.d ] || [ -d /usr/share/polkit-1/rules.d ]; then
+    install -d -m 755 /etc/polkit-1/rules.d
+    cat > "$POLKIT_RULE" <<'EOF'
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "discord-erisim.service" &&
+        subject.local && subject.active &&
+        (subject.isInGroup("sudo") || subject.isInGroup("wheel") || subject.isInGroup("admin"))) {
+        var verb = action.lookup("verb");
+        if (verb == "start" || verb == "stop" || verb == "restart") {
+            return polkit.Result.YES;
+        }
+    }
+});
+EOF
+    chmod 644 "$POLKIT_RULE"
+fi
 
 systemctl daemon-reload
 systemctl enable --now discord-erisim-guncelle.timer >/dev/null 2>&1 || true

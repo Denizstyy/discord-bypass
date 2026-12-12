@@ -115,6 +115,24 @@ def fragment_client_hello(data, host):
     return pieces
 
 
+async def read_first(reader, timeout=15):
+    """İstemcinin ilk verisini okur; TLS ClientHello birden çok parçada gelirse
+    kaydın tamamı gelene kadar bekler (yeni tarayıcıların ClientHello'su ~2 KB'tır)."""
+    data = await asyncio.wait_for(reader.read(65536), timeout)
+    while len(data) >= 5 and data[0] == 0x16:
+        need = 5 + int.from_bytes(data[3:5], "big")
+        if len(data) >= need or need > 20000:
+            break
+        try:
+            more = await asyncio.wait_for(reader.read(need - len(data)), 2)
+        except asyncio.TimeoutError:
+            break
+        if not more:
+            break
+        data += more
+    return data
+
+
 # ------------------------------------------------------------- Proxy kısmı --
 
 async def pipe(reader, writer):
@@ -181,7 +199,7 @@ async def handle_client(c_reader, c_writer):
         c_writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
         await c_writer.drain()
         try:
-            first = await asyncio.wait_for(c_reader.read(65536), 15)
+            first = await read_first(c_reader)
         except Exception:
             first = b""
         if first:

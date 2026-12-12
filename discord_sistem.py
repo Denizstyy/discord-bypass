@@ -42,6 +42,7 @@ DOMAINS_FILE = "/etc/discord-erisim/alanlar.txt"
 MODE_FILE = "/etc/discord-erisim/mod"   # "hepsi" (varsayılan) ya da "liste"
 LOCAL_NETS = ("0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, "
               "172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4")
+LOCAL_NETS6 = "::/127, fc00::/7, fe80::/10, ff00::/8"
 DEFAULT_DOMAINS = [
     # Discord
     "discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net",
@@ -75,14 +76,22 @@ def load_mode():
         return "hepsi"
 
 
-def nft_rules(mode="hepsi"):
+def nft_rules(mode="hepsi", ipv6=True):
     if mode == "hepsi":
         # Yerel ağ dışındaki bütün web trafiği (80/443) parçalayıcı proxy'den geçer
         web = f"""        ip daddr {{ {LOCAL_NETS} }} return
-        tcp dport {{ 80, 443 }} redirect to :{TP_PORT}"""
+        ip6 daddr {{ {LOCAL_NETS6} }} return
+        meta nfproto ipv4 tcp dport {{ 80, 443 }} redirect to :{TP_PORT}"""
+        if ipv6:
+            web += f"\n        meta nfproto ipv6 tcp dport {{ 80, 443 }} redirect to :{TP_PORT}"
+        # QUIC (HTTP/3) parçalanamaz: reddedilince tarayıcı hemen TCP'ye geçer
+        quic = f"""        ip daddr {{ {LOCAL_NETS} }} return
+        ip6 daddr {{ {LOCAL_NETS6} }} return
+        udp dport 443 reject"""
     else:
         # Yalnızca listedeki alan adlarının IP'leri
         web = f"        ip daddr @bypass tcp dport 443 redirect to :{TP_PORT}"
+        quic = "        ip daddr @bypass udp dport 443 reject"
     return f"""
 table inet {TABLE} {{
     set bypass {{
@@ -99,7 +108,7 @@ table inet {TABLE} {{
     chain out_filter {{
         type filter hook output priority 0; policy accept;
         meta mark {MARK} return
-        ip daddr @bypass udp dport 443 reject
+{quic}
     }}
 }}
 """
@@ -110,9 +119,9 @@ def nft_cleanup():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def nft_setup(mode="hepsi"):
+def nft_setup(mode="hepsi", ipv6=True):
     nft_cleanup()
-    r = subprocess.run([nft_bin(), "-f", "-"], input=nft_rules(mode), text=True,
+    r = subprocess.run([nft_bin(), "-f", "-"], input=nft_rules(mode, ipv6), text=True,
                        capture_output=True)
     if r.returncode != 0:
         raise RuntimeError("nftables kuralları yüklenemedi: " + r.stderr.strip())
@@ -363,15 +372,21 @@ def parse_sni(data):
 
 async def handle_transparent(c_reader, c_writer):
     sock = c_writer.get_extra_info("socket")
+    family = sock.family
     try:
-        raw = sock.getsockopt(socket.SOL_IP, SO_ORIGINAL_DST, 16)
-        port, ip = struct.unpack_from("!2xH4s", raw)
-        ip = socket.inet_ntoa(ip)
+        if family == socket.AF_INET6:
+            raw = sock.getsockopt(socket.IPPROTO_IPV6, SO_ORIGINAL_DST, 28)
+            port = struct.unpack_from("!H", raw, 2)[0]
+            ip = socket.inet_ntop(socket.AF_INET6, raw[8:24])
+        else:
+            raw = sock.getsockopt(socket.SOL_IP, SO_ORIGINAL_DST, 16)
+            port, ip = struct.unpack_from("!2xH4s", raw)
+            ip = socket.inet_ntoa(ip)
     except OSError:
         c_writer.close()
         return
     loop = asyncio.get_running_loop()
-    up = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    up = socket.socket(family, socket.SOCK_STREAM)
     up.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, MARK)
     up.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     up.setblocking(False)
@@ -383,7 +398,7 @@ async def handle_transparent(c_reader, c_writer):
         c_writer.close()
         return
     try:
-        first = await asyncio.wait_for(c_reader.read(65536), 15)
+        first = await core.read_first(c_reader)
     except Exception:
         first = b""
     if first and port == 80:
@@ -431,9 +446,13 @@ async def run():
             if host == "127.0.0.1":
                 raise
             log(f"IPv6 DNS dinlenemedi ({e}), yalnızca IPv4.")
-    server = await asyncio.start_server(handle_transparent, "127.0.0.1", TP_PORT)
+    servers = [await asyncio.start_server(handle_transparent, "127.0.0.1", TP_PORT)]
+    try:
+        servers.append(await asyncio.start_server(handle_transparent, "::1", TP_PORT))
+    except OSError as e:
+        log(f"IPv6 proxy dinlenemedi ({e}), IPv6 web trafiğine dokunulmayacak.")
 
-    nft_setup(mode)  # dinleyiciler hazır olduktan SONRA yönlendir
+    nft_setup(mode, ipv6=len(servers) > 1)  # dinleyiciler hazır olduktan SONRA yönlendir
     if mode == "hepsi":
         log("Sistem genelinde engel aşma açık: tüm siteler.")
     else:
@@ -446,7 +465,8 @@ async def run():
         await stop.wait()
     finally:
         nft_cleanup()
-        server.close()
+        for srv in servers:
+            srv.close()
         for t in transports:
             t.close()
         log("Kapatıldı, kurallar kaldırıldı.")
