@@ -44,6 +44,9 @@ sudo bash ~/discord-bypass/sistem_kur.sh
 ```
 Kapatmak: `sudo bash sistem_kur.sh --kapat` · Tamamen kaldırmak: `sudo bash sistem_kur.sh --kaldir`
 
+**Tekrar kurmak gerekmez:** Sistem modu 6 saatte bir GitHub'daki son sürüme kendiliğinden güncellenir
+(`discord-erisim-guncelle.timer`); şifre sormaz, açık/kapalı durumunu değiştirmez.
+
 **İki mod var** (arayüzdeki "Engelli tüm siteler" kutusu ya da `sudo bash sistem_kur.sh --mod hepsi|liste`):
 - **Tüm siteler (varsayılan):** Bütün DNS sorguları yerel bir şifreli DNS (DoH) sunucusuna yönlendirilir (nftables);
   yerel ağ dışındaki bütün web bağlantıları (TCP 80/443) ilk paketi parçalayan yerel proxy'den geçer

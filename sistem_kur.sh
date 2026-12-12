@@ -6,12 +6,18 @@
 #   sudo bash sistem_kur.sh --kapat    -> kapat (kurulu kalır)
 #   sudo bash sistem_kur.sh --ac       -> yeniden aç
 #   sudo bash sistem_kur.sh --kaldir   -> tamamen kaldır
+#   sudo bash sistem_kur.sh --yenile   -> dosyaları yenile, açık/kapalı durumunu değiştirme
+#
+# Kurulumdan sonra sistem modu GitHub'dan kendiliğinden güncellenir (sistem_guncelle.sh,
+# 6 saatte bir); tekrar kurmak ya da şifre girmek gerekmez.
 #   sudo bash sistem_kur.sh --mod hepsi  -> engelli tüm siteler (varsayılan)
 #   sudo bash sistem_kur.sh --mod liste  -> yalnızca Discord, Roblox ve alanlar.txt
 set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="/opt/discord-erisim"
 UNIT="/etc/systemd/system/discord-erisim.service"
+UPD_SERVICE="/etc/systemd/system/discord-erisim-guncelle.service"
+UPD_TIMER="/etc/systemd/system/discord-erisim-guncelle.timer"
 CONF_DIR="/etc/discord-erisim"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -19,7 +25,10 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 MODE_ARG=""
+YENILE=0
 case "$1" in
+    --yenile)
+        YENILE=1 ;;
     --ile-mod)
         # Kurulumla birlikte mod seç (arayüz kullanır)
         case "$2" in hepsi|liste) MODE_ARG="$2" ;; *) echo "Kullanım: --ile-mod hepsi|liste"; exit 1 ;; esac ;;
@@ -42,8 +51,8 @@ case "$1" in
         else echo "Mod: yalnızca Discord, Roblox ve listedeki siteler."; fi
         exit 0 ;;
     --kaldir)
-        systemctl disable --now discord-erisim 2>/dev/null || true
-        rm -f "$UNIT"
+        systemctl disable --now discord-erisim discord-erisim-guncelle.timer 2>/dev/null || true
+        rm -f "$UNIT" "$UPD_SERVICE" "$UPD_TIMER"
         systemctl daemon-reload
         if [ -f "$DEST/discord_sistem.py" ]; then
             /usr/bin/python3 "$DEST/discord_sistem.py" --temizle || true
@@ -69,7 +78,17 @@ if ! command -v nft >/dev/null; then
 fi
 
 install -d "$DEST"
-install -m 644 "$SRC/discord_bypass.py" "$SRC/discord_sistem.py" "$DEST/"
+install -m 644 "$SRC/discord_bypass.py" "$SRC/discord_sistem.py" \
+    "$SRC/sistem_kur.sh" "$SRC/sistem_guncelle.sh" "$DEST/"
+
+# Kendiliğinden güncelleme git ister
+if ! command -v git >/dev/null; then
+    if command -v apt >/dev/null; then apt install -y git || true
+    elif command -v dnf >/dev/null; then dnf install -y git || true
+    elif command -v pacman >/dev/null; then pacman -S --noconfirm git || true
+    elif command -v zypper >/dev/null; then zypper install -y git || true
+    fi
+fi
 
 install -d "$CONF_DIR"
 if [ -n "$MODE_ARG" ]; then echo "$MODE_ARG" > "$CONF_DIR/mod"
@@ -100,7 +119,42 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
+cat > "$UPD_SERVICE" <<EOF
+[Unit]
+Description=Discord Erişim sistem modunu güncelle
+After=network-online.target discord-erisim.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $DEST/sistem_guncelle.sh
+EOF
+
+cat > "$UPD_TIMER" <<EOF
+[Unit]
+Description=Discord Erişim sistem modunu 6 saatte bir güncelle
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
+EOF
+
 systemctl daemon-reload
+systemctl enable --now discord-erisim-guncelle.timer >/dev/null 2>&1 || true
+
+if [ "$YENILE" = 1 ]; then
+    # Açık/kapalı durumuna dokunma; açıksa yeni sürümle yeniden başlat
+    if systemctl is-active --quiet discord-erisim; then
+        systemctl restart discord-erisim
+    fi
+    echo "Sistem modu güncellendi."
+    exit 0
+fi
+
 systemctl enable discord-erisim >/dev/null 2>&1
 systemctl restart discord-erisim
 sleep 2

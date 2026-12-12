@@ -229,15 +229,8 @@ def system_mode():
 
 
 def system_outdated():
-    """Kurulu kopya depodakinden eski mi? (arayüz kendini güncelleyince olur)"""
-    for f in ("discord_bypass.py", "discord_sistem.py"):
-        try:
-            with open(os.path.join(DIR, f), "rb") as a, open(os.path.join(SYS_DIR, f), "rb") as b:
-                if a.read() != b.read():
-                    return True
-        except OSError:
-            return True
-    return False
+    """Eski kurulumlarda kendiliğinden güncelleme yok; bir kereliğine eklenmesi gerekir."""
+    return not os.path.exists(f"/etc/systemd/system/{SERVICE}-guncelle.timer")
 
 
 def run_as_root(*args):
@@ -571,7 +564,8 @@ class App:
             self.sys_frame, "Engelli tüm siteler",
             "Kapalıyken yalnızca Discord ve Roblox", system_mode() == "hepsi",
             self.system_mode_changed)
-        self.sys_update_btn = Btn(self.sys_frame, "Sistem modunu güncelle", self.system_update,
+        self.sys_update_btn = Btn(self.sys_frame, "Son bir kez güncelle, sonra hep kendisi güncellesin",
+                                  self.system_update,
                                   "primary", height=36, font=self.fonts["body_b"])
 
         # Uygulamalar ve siteler
@@ -744,8 +738,7 @@ class App:
             self.run_system(("--ile-mod", mode), "Kuruluyor… şifre penceresi açılacak.")
 
     def system_update(self):
-        mode = "hepsi" if self.sys_all_sw.value else "liste"
-        self.run_system(("--ile-mod", mode), "Güncelleniyor… şifre penceresi açılacak.")
+        self.run_system(("--yenile",), "Güncelleniyor… şifre penceresi son kez açılacak.")
 
     def system_mode_changed(self, value):
         if self.sys_state == "yok":
