@@ -202,6 +202,14 @@ def system_state():
     return "acik" if r.returncode == 0 else "kapali"
 
 
+def system_mode():
+    try:
+        with open("/etc/discord-erisim/mod", encoding="utf-8") as f:
+            return "liste" if f.read().strip() == "liste" else "hepsi"
+    except OSError:
+        return "hepsi"
+
+
 def system_outdated():
     """Kurulu kopya depodakinden eski mi? (arayüz kendini güncelleyince olur)"""
     for f in ("discord_bypass.py", "discord_sistem.py"):
@@ -343,13 +351,20 @@ class App:
         tk.Label(srow, text="Sistem genelinde (VPN gibi)", bg=PANEL, fg=FG,
                  font=("Sans", 11, "bold")).pack(side="left", padx=8)
         self.sys_lbl = tk.Label(self.sys_card, text="", bg=PANEL, fg=MUTED, font=("Sans", 9),
-                                justify="left", anchor="w", wraplength=360)
+                                justify="left", anchor="w", wraplength=330)
         self.sys_lbl.pack(fill="x", padx=16)
         self.sys_btn = tk.Button(self.sys_card, text="", command=self.system_action,
                                  bg=PANEL, fg=YELLOW, activebackground=BG,
                                  activeforeground=YELLOW, relief="solid", bd=1,
                                  highlightbackground=YELLOW, font=("Sans", 10, "bold"),
                                  cursor="hand2")
+        self.sys_all = tk.BooleanVar(value=system_mode() == "hepsi")
+        self.sys_all_chk = tk.Checkbutton(
+            self.sys_card, text="Engelli tüm siteler (önerilen)",
+            variable=self.sys_all, command=self.system_mode_changed, bg=PANEL, fg=FG,
+            selectcolor=BG, activebackground=PANEL, activeforeground=FG,
+            highlightthickness=0, bd=0, font=("Sans", 9), anchor="w")
+        self.sys_all_chk.pack(fill="x", padx=14, pady=(4, 0))
         self.sys_btn.pack(fill="x", padx=16, pady=(6, 12))
         self.sys_busy = False
 
@@ -418,8 +433,10 @@ class App:
         state = system_state()
         if state == "acik":
             color, btn = GREEN, "Kapat"
-            text = ("Açık. Bilgisayar açılınca kendiliğinden başlar; Discord, Roblox ve "
-                    "tarayıcılar ayar gerekmeden engelsiz çalışır.")
+            text = ("Açık. Bilgisayar açılınca kendiliğinden başlar; "
+                    + ("engelli siteler ve uygulamalar" if system_mode() == "hepsi"
+                       else "Discord ve Roblox")
+                    + " ayar gerekmeden engelsiz çalışır.")
             if system_outdated():
                 btn, text = "Güncelle", "Yeni sürüm var. Sistem modunu güncellemek için tıklayın."
         elif state == "kapali":
@@ -430,15 +447,19 @@ class App:
             text = ("Bir kere kurun, her zaman çalışsın: bu pencereyi açmanız bile gerekmez. "
                     "Kurulumda şifreniz istenir.")
         self.sys_state = state
+        self.sys_all.set(system_mode() == "hepsi")
         self.sys_dot.itemconfig(self.sys_dot_id, fill=color)
         self.sys_lbl.config(text=text)
         self.sys_btn.config(text=btn, state="normal")
+        if not self.proxy.running:
+            self.refresh_status()
 
     def system_action(self):
         if self.sys_busy:
             return
         label = self.sys_btn.cget("text")
-        args = {"Kapat": ("--kapat",), "Aç": ("--ac",)}.get(label, ())
+        args = {"Kapat": ("--kapat",), "Aç": ("--ac",)}.get(
+            label, ("--ile-mod", "hepsi" if self.sys_all.get() else "liste"))
         if label == "Kapat" and not messagebox.askyesno(
                 "Discord Erişim", "Sistem genelinde engel aşma kapatılsın mı?\n"
                                   "Bilgisayar açılınca da başlamaz."):
@@ -450,6 +471,22 @@ class App:
 
         def work():
             ok, msg = run_as_root(*args)
+            self.events.put(("system_done", (ok, msg)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def system_mode_changed(self):
+        if self.sys_busy:
+            return
+        mode = "hepsi" if self.sys_all.get() else "liste"
+        if system_state() == "yok":
+            return  # kurulumda varsayılan "hepsi"; kurulmadan değiştirmek için root gerekmez
+        self.sys_busy = True
+        self.sys_btn.config(state="disabled", text="Bekleyin…")
+        self.log("Sistem modu değiştiriliyor (şifre penceresi açılacak)…")
+
+        def work():
+            ok, msg = run_as_root("--mod", mode)
             self.events.put(("system_done", (ok, msg)))
 
         threading.Thread(target=work, daemon=True).start()
@@ -474,7 +511,13 @@ class App:
         else:
             self.dot.itemconfig(self.dot_id, fill=RED)
             self.status_lbl.config(text="Engel aşma kapalı")
-            self.detail_lbl.config(text="Başlatınca Discord engelsiz açılır.\n ")
+            if system_mode_supported() and system_state() == "acik":
+                self.status_lbl.config(text="Sistem modu açık")
+                self.dot.itemconfig(self.dot_id, fill=GREEN)
+                self.detail_lbl.config(text="Burayı başlatmanıza gerek yok: Discord ve Roblox'u\n"
+                                            "normal şekilde açabilirsiniz.")
+            else:
+                self.detail_lbl.config(text="Başlatınca Discord engelsiz açılır.\n ")
             self.main_btn.config(text="Başlat")
             self.discord_btn.config(state="disabled")
             self.roblox_btn.config(state="disabled")

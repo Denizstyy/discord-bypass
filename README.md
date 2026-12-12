@@ -39,10 +39,16 @@ sudo bash ~/discord-bypass/sistem_kur.sh
 ```
 Kapatmak: `sudo bash sistem_kur.sh --kapat` · Tamamen kaldırmak: `sudo bash sistem_kur.sh --kaldir`
 
-**Nasıl çalışır:** Bütün DNS sorguları yerel bir şifreli DNS (DoH) sunucusuna yönlendirilir (nftables).
-Discord/Roblox alan adlarının IP'leri bir kümeye eklenir ve **yalnızca bu IP'lere giden** HTTPS bağlantıları
-ilk paketi parçalayan yerel proxy'den geçer; diğer bütün trafik dokunulmadan gider, internet yavaşlamaz.
-Ek alan adları için: `/etc/discord-erisim/alanlar.txt`. Hizmet durursa kurallar kendiliğinden kalkar.
+**İki mod var** (arayüzdeki "Engelli tüm siteler" kutusu ya da `sudo bash sistem_kur.sh --mod hepsi|liste`):
+- **Tüm siteler (varsayılan):** Bütün DNS sorguları yerel bir şifreli DNS (DoH) sunucusuna yönlendirilir (nftables);
+  yerel ağ dışındaki bütün web bağlantıları (TCP 80/443) ilk paketi parçalayan yerel proxy'den geçer
+  (HTTPS'te TLS ClientHello, HTTP'de `Host` başlığı bölünür). DNS ve SNI ile engellenen her site açılır.
+  Proxy yalnızca IPv4'ü yakaladığı için bu modda IPv6 adresleri DNS yanıtlarından çıkarılır.
+- **Liste:** Yalnızca Discord, Roblox ve `/etc/discord-erisim/alanlar.txt`'deki alan adlarının IP'lerine giden
+  bağlantılar proxy'den geçer; diğer trafiğe dokunulmaz.
+
+IP adresinden engellenen siteler bu yöntemle açılamaz (bunun için uzak sunuculu gerçek bir VPN gerekir).
+Hizmet durursa kurallar kendiliğinden kalkar.
 
 ### Roblox (Sober)
 Linux'ta Roblox'u [Sober](https://flathub.org/apps/org.vinegarhq.Sober) ile oynuyorsanız arayüzdeki

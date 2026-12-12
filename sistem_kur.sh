@@ -6,6 +6,8 @@
 #   sudo bash sistem_kur.sh --kapat    -> kapat (kurulu kalır)
 #   sudo bash sistem_kur.sh --ac       -> yeniden aç
 #   sudo bash sistem_kur.sh --kaldir   -> tamamen kaldır
+#   sudo bash sistem_kur.sh --mod hepsi  -> engelli tüm siteler (varsayılan)
+#   sudo bash sistem_kur.sh --mod liste  -> yalnızca Discord, Roblox ve alanlar.txt
 set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="/opt/discord-erisim"
@@ -16,7 +18,11 @@ if [ "$(id -u)" -ne 0 ]; then
     exec sudo bash "$0" "$@"
 fi
 
+MODE_ARG=""
 case "$1" in
+    --ile-mod)
+        # Kurulumla birlikte mod seç (arayüz kullanır)
+        case "$2" in hepsi|liste) MODE_ARG="$2" ;; *) echo "Kullanım: --ile-mod hepsi|liste"; exit 1 ;; esac ;;
     --kapat)
         systemctl disable --now discord-erisim
         echo "Sistem genelinde engel aşma kapatıldı."
@@ -24,6 +30,16 @@ case "$1" in
     --ac)
         systemctl enable --now discord-erisim
         echo "Sistem genelinde engel aşma açıldı."
+        exit 0 ;;
+    --mod)
+        case "$2" in hepsi|liste) ;; *) echo "Kullanım: --mod hepsi|liste"; exit 1 ;; esac
+        install -d "$CONF_DIR"
+        echo "$2" > "$CONF_DIR/mod"
+        if systemctl is-enabled --quiet discord-erisim 2>/dev/null; then
+            systemctl restart discord-erisim
+        fi
+        if [ "$2" = hepsi ]; then echo "Mod: engelli tüm siteler."
+        else echo "Mod: yalnızca Discord, Roblox ve listedeki siteler."; fi
         exit 0 ;;
     --kaldir)
         systemctl disable --now discord-erisim 2>/dev/null || true
@@ -56,9 +72,12 @@ install -d "$DEST"
 install -m 644 "$SRC/discord_bypass.py" "$SRC/discord_sistem.py" "$DEST/"
 
 install -d "$CONF_DIR"
+if [ -n "$MODE_ARG" ]; then echo "$MODE_ARG" > "$CONF_DIR/mod"
+elif [ ! -f "$CONF_DIR/mod" ]; then echo hepsi > "$CONF_DIR/mod"; fi
 if [ ! -f "$CONF_DIR/alanlar.txt" ]; then
     cat > "$CONF_DIR/alanlar.txt" <<'EOF'
-# Engeli aşılacak ek alan adları (her satıra bir tane; alt alan adları dahil edilir).
+# "liste" modunda engeli aşılacak ek alan adları (her satıra bir tane; alt alan adları dahil).
+# "hepsi" modunda (varsayılan) bütün siteler zaten kapsanır.
 # Discord ve Roblox zaten varsayılan olarak ekli. Değiştirdikten sonra:
 #   sudo systemctl restart discord-erisim
 EOF
@@ -87,7 +106,11 @@ systemctl restart discord-erisim
 sleep 2
 if systemctl is-active --quiet discord-erisim; then
     echo "Kuruldu ve açıldı! Bilgisayar her açıldığında kendiliğinden çalışacak."
-    echo "Discord, Roblox ve tarayıcıları normal şekilde açabilirsiniz."
+    if [ "$(cat "$CONF_DIR/mod")" = hepsi ]; then
+        echo "Engelli siteler ve uygulamalar (Discord, Roblox...) normal şekilde açılır."
+    else
+        echo "Discord, Roblox ve listedeki siteler normal şekilde açılır."
+    fi
 else
     echo "Hizmet başlatılamadı. Son kayıtlar:"
     journalctl -u discord-erisim -n 20 --no-pager

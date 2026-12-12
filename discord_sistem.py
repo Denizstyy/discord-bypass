@@ -39,6 +39,9 @@ DNS_PORT = 15353
 TP_PORT = 18882
 SET_TIMEOUT = "12h"
 DOMAINS_FILE = "/etc/discord-erisim/alanlar.txt"
+MODE_FILE = "/etc/discord-erisim/mod"   # "hepsi" (varsayılan) ya da "liste"
+LOCAL_NETS = ("0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, "
+              "172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4")
 DEFAULT_DOMAINS = [
     # Discord
     "discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net",
@@ -64,7 +67,22 @@ def nft_bin():
 
 # ---------------------------------------------------------------- nftables --
 
-def nft_rules():
+def load_mode():
+    try:
+        with open(MODE_FILE, encoding="utf-8") as f:
+            return "liste" if f.read().strip() == "liste" else "hepsi"
+    except FileNotFoundError:
+        return "hepsi"
+
+
+def nft_rules(mode="hepsi"):
+    if mode == "hepsi":
+        # Yerel ağ dışındaki bütün web trafiği (80/443) parçalayıcı proxy'den geçer
+        web = f"""        ip daddr {{ {LOCAL_NETS} }} return
+        tcp dport {{ 80, 443 }} redirect to :{TP_PORT}"""
+    else:
+        # Yalnızca listedeki alan adlarının IP'leri
+        web = f"        ip daddr @bypass tcp dport 443 redirect to :{TP_PORT}"
     return f"""
 table inet {TABLE} {{
     set bypass {{
@@ -76,7 +94,7 @@ table inet {TABLE} {{
         type nat hook output priority -100; policy accept;
         meta mark {MARK} return
         udp dport 53 redirect to :{DNS_PORT}
-        ip daddr @bypass tcp dport 443 redirect to :{TP_PORT}
+{web}
     }}
     chain out_filter {{
         type filter hook output priority 0; policy accept;
@@ -92,9 +110,9 @@ def nft_cleanup():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def nft_setup():
+def nft_setup(mode="hepsi"):
     nft_cleanup()
-    r = subprocess.run([nft_bin(), "-f", "-"], input=nft_rules(), text=True,
+    r = subprocess.run([nft_bin(), "-f", "-"], input=nft_rules(mode), text=True,
                        capture_output=True)
     if r.returncode != 0:
         raise RuntimeError("nftables kuralları yüklenemedi: " + r.stderr.strip())
@@ -284,8 +302,8 @@ class Upstream:
 # ------------------------------------------------------------------ DNS sunucusu --
 
 class DNSServer(asyncio.DatagramProtocol):
-    def __init__(self, upstream, domains):
-        self.up, self.domains = upstream, domains
+    def __init__(self, upstream, domains, mode="hepsi"):
+        self.up, self.domains, self.mode = upstream, domains, mode
 
     def connection_made(self, transport):
         self.transport = transport
@@ -302,7 +320,8 @@ class DNSServer(asyncio.DatagramProtocol):
             return
         name, qtype, q_end = parsed
         hit = matches(name, self.domains)
-        if hit and qtype == 28:  # AAAA: IPv6'yı kapat, trafik kümeden geçsin
+        if qtype == 28 and (hit or self.mode == "hepsi"):
+            # AAAA: IPv6'yı kapat; trafik IPv4'ten gitsin ki proxy'den geçebilsin
             self.transport.sendto(empty_answer(q, q_end), addr)
             return
         loop = asyncio.get_running_loop()
@@ -367,8 +386,27 @@ async def handle_transparent(c_reader, c_writer):
         first = await asyncio.wait_for(c_reader.read(65536), 15)
     except Exception:
         first = b""
-    if first:
-        for piece in core.fragment_client_hello(first, parse_sni(first) or ""):
+    if first and port == 80:
+        # HTTP: istek, "Host:" başlığındaki alan adının ortasından iki TCP parçasına bölünür
+        i = first.lower().find(b"\r\nhost:")
+        if i >= 0:
+            start = i + 7
+            while start < len(first) and first[start:start + 1] == b" ":
+                start += 1
+            end = first.find(b"\r\n", start)
+            end = len(first) if end < 0 else end
+            cut = start + max(1, (end - start) // 2)
+        else:
+            cut = 1
+        pieces = [first[:cut], first[cut:]]
+    elif first:
+        pieces = core.fragment_client_hello(first, parse_sni(first) or "")
+    else:
+        pieces = []
+    if pieces:
+        for piece in pieces:
+            if not piece:
+                continue
             s_writer.write(piece)
             await s_writer.drain()
             await asyncio.sleep(0.005)
@@ -379,6 +417,7 @@ async def handle_transparent(c_reader, c_writer):
 
 async def run():
     domains = load_domains()
+    mode = load_mode()
     loop = asyncio.get_running_loop()
     upstream = Upstream()
 
@@ -386,7 +425,7 @@ async def run():
     for host in ("127.0.0.1", "::1"):
         try:
             t, _ = await loop.create_datagram_endpoint(
-                lambda: DNSServer(upstream, domains), local_addr=(host, DNS_PORT))
+                lambda: DNSServer(upstream, domains, mode), local_addr=(host, DNS_PORT))
             transports.append(t)
         except OSError as e:
             if host == "127.0.0.1":
@@ -394,8 +433,11 @@ async def run():
             log(f"IPv6 DNS dinlenemedi ({e}), yalnızca IPv4.")
     server = await asyncio.start_server(handle_transparent, "127.0.0.1", TP_PORT)
 
-    nft_setup()  # dinleyiciler hazır olduktan SONRA yönlendir
-    log(f"Sistem genelinde engel aşma açık ({len(domains)} alan adı).")
+    nft_setup(mode)  # dinleyiciler hazır olduktan SONRA yönlendir
+    if mode == "hepsi":
+        log("Sistem genelinde engel aşma açık: tüm siteler.")
+    else:
+        log(f"Sistem genelinde engel aşma açık: yalnızca liste ({len(domains)} alan adı).")
 
     stop = asyncio.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
