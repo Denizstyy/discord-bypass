@@ -24,6 +24,11 @@ git clone https://github.com/Denizstyy/discord-bypass.git ~/discord-bypass
 Uygulama menüsüne (ve masaüstüne) **Discord Erişim** simgesi eklenir. Tıklayınca arayüz açılır:
 engel aşmayı başlatıp durdurabilir, Discord'u engelsiz açabilir ve günlüğü görebilirsiniz.
 
+**Üst çubuk simgesi:** Saatin yanındaki panelde de simge görünür: sarıysa açık, griyse kapalı.
+Tıklayınca menüden aç/kapat, Discord, Roblox, discord.com ve roblox.com'a ulaşılır. Oturum
+açılınca kendiliğinden gelir; pencerede "Üst çubukta simge göster" ile kapatılabilir.
+GNOME'da (Ubuntu dışı) görünmezse "AppIndicator and KStatusNotifierItem Support" eklentisini açın.
+
 **Otomatik güncelleme:** Uygulama açılışta ve 6 saatte bir GitHub'ı denetler; yeni sürüm varsa
 indirip kendini yeniden başlatır (Discord'un bağlantısı kesilmez). Arayüzden kapatılabilir.
 Güncelleme, DNS engeline takılmamak için uygulamanın kendi proxy'si üzerinden yapılır.

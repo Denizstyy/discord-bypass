@@ -8,6 +8,8 @@ APPS="$HOME/.local/share/applications"
 DESKTOP="$APPS/discord-erisim.desktop"
 
 if [ "$1" = "--kaldir" ]; then
+    pkill -f discord_erisim_tray.py 2>/dev/null || true
+    rm -f "$HOME/.config/autostart/discord-erisim-panel.desktop"
     rm -f "$DESKTOP" "$HOME/Masaüstü/discord-erisim.desktop" "$HOME/Desktop/discord-erisim.desktop"
     rm -f "$HOME/.local/share/icons/hicolor/256x256/apps/discord-erisim.png" \
           "$HOME/.local/share/icons/hicolor/scalable/apps/discord-erisim.svg"
@@ -69,6 +71,20 @@ for D in "$HOME/Masaüstü" "$HOME/Desktop"; do
         break
     fi
 done
+
+# Üst çubuk (panel) simgesi: GTK ve AppIndicator gerekir
+if ! python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" 2>/dev/null \
+   || ! python3 -c "import gi; gi.require_version('AyatanaAppIndicator3','0.1')" 2>/dev/null; then
+    echo "Üst çubuk simgesi için gerekli paketler kuruluyor (şifreniz istenebilir)..."
+    if command -v apt >/dev/null; then sudo apt install -y python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 || true
+    elif command -v dnf >/dev/null; then sudo dnf install -y python3-gobject gtk3 libayatana-appindicator-gtk3 || true
+    elif command -v pacman >/dev/null; then sudo pacman -S --noconfirm python-gobject gtk3 libayatana-appindicator || true
+    fi
+fi
+if python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" 2>/dev/null; then
+    setsid python3 "$DIR/discord_erisim_tray.py" >/dev/null 2>&1 < /dev/null &
+    echo "Üst çubuğa Discord Erişim simgesi eklendi (oturum açılınca kendiliğinden gelir)."
+fi
 
 echo "Kuruldu! Uygulama menüsünde 'Discord Erişim' olarak bulabilirsiniz."
 echo "Kaldırmak için: $DIR/linux_kur.sh --kaldir"

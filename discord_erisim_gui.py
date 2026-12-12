@@ -31,7 +31,12 @@ DEFAULTS = {
     "auto_start": True,       # açılışta engel aşmayı başlat
     "open_discord": True,     # açılışta Discord'u aç
     "auto_update": True,      # güncellemeleri otomatik indir
+    "tray": True,             # üst çubukta (panelde) simge göster
 }
+# Geçici engel aşma açıkken panel simgesi görsün diye bırakılan işaret dosyası
+LOCAL_MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or CONFIG_DIR,
+                          "discord-erisim-gecici")
+TRAY = os.path.join(DIR, "discord_erisim_tray.py")
 UPDATE_INTERVAL = 6 * 3600    # saniye
 
 # Renkler: Android uygulamasıyla aynı aile (beyaz zemin, sinyal sarısı, mürekkep)
@@ -97,6 +102,12 @@ class ProxyRunner:
                 loop.close()
                 return
             self.loop, self.server, self.port = loop, server, port
+            try:
+                os.makedirs(os.path.dirname(LOCAL_MARK), exist_ok=True)
+                with open(LOCAL_MARK, "w") as f:
+                    f.write(str(os.getpid()))
+            except OSError:
+                pass
             ready.set()
             try:
                 loop.run_forever()
@@ -117,6 +128,10 @@ class ProxyRunner:
             return
         loop, server = self.loop, self.server
         self.server = self.loop = None
+        try:
+            os.remove(LOCAL_MARK)
+        except OSError:
+            pass
 
         def _stop():
             server.close()
@@ -476,7 +491,7 @@ class App:
 
         root.title("Discord Erişim")
         root.configure(bg=BG)
-        root.geometry("440x760")
+        root.geometry("440x800")
         root.minsize(400, 640)
         icon_path = os.path.join(DIR, "icons", "discord-erisim.png")
         self.icon = None
@@ -491,6 +506,9 @@ class App:
         self.build()
         self.refresh()
         root.after(100, self.process_events)
+        root.after(3000, self.poll_state)
+        if self.settings["tray"]:
+            self.start_tray()
 
         if "--resume" in sys.argv:
             # Güncelleme sonrası yeniden başlatma: proxy'yi sürdür, Discord'u tekrar açma
@@ -585,6 +603,11 @@ class App:
         self.opt_sw["auto_update"], _ = self.switch_row(
             outer, "Güncellemeleri otomatik yükle", None, self.settings["auto_update"],
             lambda v: self.save_opt("auto_update", v))
+        if sys.platform.startswith("linux"):
+            self.rule(outer)
+            self.opt_sw["tray"], _ = self.switch_row(
+                outer, "Üst çubukta simge göster", None, self.settings["tray"],
+                self.tray_changed)
 
         # Alt bilgi
         foot = tk.Frame(outer, bg=BG)
@@ -625,6 +648,34 @@ class App:
         except queue.Empty:
             pass
         self.root.after(150, self.process_events)
+
+    def poll_state(self):
+        """Panel simgesinden yapılan değişiklikler pencereye de yansısın."""
+        if not self.sys_busy:
+            self.refresh()
+        self.root.after(3000, self.poll_state)
+
+    def start_tray(self):
+        if not sys.platform.startswith("linux"):
+            return
+        r = subprocess.run([sys.executable, "-c",
+                            "import gi; gi.require_version('Gtk', '3.0'); "
+                            "from gi.repository import Gtk"],
+                           capture_output=True)
+        if r.returncode != 0:
+            self.log("Üst çubuk simgesi için şunu kurun: "
+                     "sudo apt install python3-gi gir1.2-ayatanaappindicator3-0.1")
+            return
+        subprocess.Popen([sys.executable, TRAY], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def tray_changed(self, value):
+        self.save_opt("tray", value)
+        if value:
+            self.start_tray()
+        else:
+            subprocess.run([sys.executable, TRAY, "--kaldir"])
+            subprocess.run(["pkill", "-f", TRAY], capture_output=True)
 
     def system_on(self):
         return system_mode_supported() and system_state() == "acik"
