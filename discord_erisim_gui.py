@@ -955,8 +955,30 @@ class App:
         self.root.destroy()
 
 
+WM_CLASS = "Discord-erisim"   # Tk, className'in ilk harfini büyütür
+
+
+def fix_desktop_entry():
+    """Eski kurulumlarda menü girdisine pencere sınıfını ekler; böylece görev çubuğunda
+    "Tk" ve dişli yerine Discord Erişim adı ve simgesi görünür."""
+    path = os.path.join(os.path.expanduser("~"), ".local", "share", "applications",
+                        "discord-erisim.desktop")
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if "StartupWMClass=" in text:
+            return
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.rstrip("\n") + f"\nStartupWMClass={WM_CLASS}\n")
+    except OSError:
+        pass
+
+
 def main():
-    root = tk.Tk()
+    if sys.platform.startswith("linux"):
+        fix_desktop_entry()
+    # className: görev çubuğu pencereyi discord-erisim.desktop ile eşleştirsin
+    root = tk.Tk(className="discord-erisim")
     App(root)
     root.mainloop()
 

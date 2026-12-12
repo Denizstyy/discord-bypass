@@ -58,6 +58,7 @@ Terminal=false
 Categories=Network;InstantMessaging;Chat;
 Keywords=discord;erisim;engel;proxy;
 StartupNotify=true
+StartupWMClass=Discord-erisim
 EOF
 chmod +x "$DESKTOP"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" 2>/dev/null || true
