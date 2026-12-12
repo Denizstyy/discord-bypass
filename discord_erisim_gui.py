@@ -196,7 +196,7 @@ class App:
 
         root.title("Discord Erişim")
         root.configure(bg=BG)
-        root.geometry("420x640")
+        root.geometry("420x700")
         root.minsize(380, 500)
         icon_path = os.path.join(DIR, "icons", "discord-erisim.png")
         if os.path.exists(icon_path):
@@ -268,7 +268,22 @@ class App:
                                     activeforeground=YELLOW, relief="solid", bd=1,
                                     highlightbackground=YELLOW, font=("Sans", 10, "bold"),
                                     cursor="hand2")
-        self.roblox_btn.pack(fill="x", padx=16, pady=(0, 16))
+        self.roblox_btn.pack(fill="x", padx=16, pady=(0, 10))
+
+        tk.Label(card, text="Tarayıcıda aç", bg=PANEL, fg=MUTED, font=("Sans", 9, "bold"),
+                 anchor="w").pack(fill="x", padx=16)
+        web = tk.Frame(card, bg=PANEL)
+        web.pack(fill="x", padx=16, pady=(4, 16))
+        self.web_btns = []
+        for i, (label, url) in enumerate((("discord.com", "https://discord.com/app"),
+                                          ("roblox.com", "https://www.roblox.com"))):
+            b = tk.Button(web, text=label, command=lambda u=url: self.open_web(u),
+                          bg=PANEL, fg=YELLOW, activebackground=BG, activeforeground=YELLOW,
+                          relief="solid", bd=1, highlightbackground=YELLOW,
+                          font=("Sans", 10, "bold"), cursor="hand2")
+            b.grid(row=0, column=i, sticky="ew", padx=(0, 4) if i == 0 else (4, 0))
+            web.columnconfigure(i, weight=1)
+            self.web_btns.append(b)
 
         # Ayarlar
         opts = tk.Frame(r, bg=BG)
@@ -337,6 +352,8 @@ class App:
             self.main_btn.config(text="Durdur")
             self.discord_btn.config(state="normal")
             self.roblox_btn.config(state="normal")
+            for b in self.web_btns:
+                b.config(state="normal")
         else:
             self.dot.itemconfig(self.dot_id, fill=RED)
             self.status_lbl.config(text="Engel aşma kapalı")
@@ -344,6 +361,8 @@ class App:
             self.main_btn.config(text="Başlat")
             self.discord_btn.config(state="disabled")
             self.roblox_btn.config(state="disabled")
+            for b in self.web_btns:
+                b.config(state="disabled")
 
     def save_opts(self):
         for k, v in self.vars.items():
@@ -406,6 +425,15 @@ class App:
             self.root.after(1500, self._launch_roblox)
         else:
             self._launch_roblox()
+
+    def open_web(self, url):
+        if not self.proxy.running:
+            return
+        name = core.launch_browser(self.settings["port"], url)
+        if name:
+            self.log(f"{url} açılıyor ({name}, ayrı profil).")
+        else:
+            self.log("Tarayıcı bulunamadı (Chrome, Chromium, Brave, Edge, Firefox).")
 
     def _launch_roblox(self):
         if core.launch_roblox(self.settings["port"]):

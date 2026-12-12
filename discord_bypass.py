@@ -300,6 +300,107 @@ def launch_roblox(port):
     return True
 
 
+# ---------------------------------------------------------- Tarayıcı (Linux) --
+
+HOME = os.path.expanduser("~")
+PROFILE_NAME = "discord-erisim-profil"
+
+# (ad, komut, tür, profil klasörü). Tarayıcı zaten açıksa proxy ayarı yok sayılır,
+# bu yüzden her zaman ayrı bir profil kullanılır. Snap/Flatpak tarayıcılar gizli
+# klasörlere (~/.config) erişemediği için profil kendi alanlarına konur.
+_CHROMIUM_BINS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+                  "brave-browser", "microsoft-edge", "vivaldi")
+_CHROMIUM_FLATPAKS = ("com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser",
+                      "com.microsoft.Edge", "com.vivaldi.Vivaldi")
+
+
+def _which(name):
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        f = os.path.join(d, name)
+        if os.path.isfile(f) and os.access(f, os.X_OK):
+            return f
+    return None
+
+
+def _flatpak_has(app_id):
+    try:
+        return subprocess.run(["flatpak", "info", app_id], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+def _is_snap(path, snap):
+    # Ubuntu'da /usr/bin/firefox, snap'e yönlendiren bir betiktir; snap kuruluysa onu kullanır
+    return os.path.realpath(path).startswith("/snap/") or os.path.exists(f"/snap/bin/{snap}")
+
+
+def find_browser():
+    """Dönüş: (ad, komut_listesi, tür ["chromium"|"firefox"], profil_klasörü) ya da None."""
+    data = os.path.join(HOME, ".local", "share", "discord-erisim")
+    for b in _CHROMIUM_BINS:
+        path = _which(b)
+        if path:
+            snap = b.replace("-browser", "") if b.startswith("chromium") else b
+            prof = (os.path.join(HOME, "snap", snap, "common", PROFILE_NAME)
+                    if _is_snap(path, snap) else os.path.join(data, f"{b}-profil"))
+            return b, [path], "chromium", prof
+    path = _which("firefox")
+    if path:
+        prof = (os.path.join(HOME, "snap", "firefox", "common", PROFILE_NAME)
+                if _is_snap(path, "firefox") else os.path.join(data, "firefox-profil"))
+        return "firefox", [path], "firefox", prof
+    for app in _CHROMIUM_FLATPAKS:
+        if _flatpak_has(app):
+            return app, ["flatpak", "run", app], "chromium", \
+                os.path.join(HOME, ".var", "app", app, "data", PROFILE_NAME)
+    if _flatpak_has("org.mozilla.firefox"):
+        return "firefox (flatpak)", ["flatpak", "run", "org.mozilla.firefox"], "firefox", \
+            os.path.join(HOME, ".var", "app", "org.mozilla.firefox", "data", PROFILE_NAME)
+    return None
+
+
+def _firefox_prefs(port):
+    return "\n".join([
+        'user_pref("network.proxy.type", 1);',
+        'user_pref("network.proxy.http", "127.0.0.1");',
+        f'user_pref("network.proxy.http_port", {port});',
+        'user_pref("network.proxy.ssl", "127.0.0.1");',
+        f'user_pref("network.proxy.ssl_port", {port});',
+        'user_pref("network.proxy.share_proxy_settings", true);',
+        'user_pref("network.proxy.no_proxies_on", "localhost, 127.0.0.1");',
+        # Ad çözümlemesini proxy yapsın (şifreli DNS), Firefox'un kendi DoH'u kapalı
+        'user_pref("network.trr.mode", 5);',
+        'user_pref("http3.enabled", false);',
+        'user_pref("browser.shell.checkDefaultBrowser", false);',
+        'user_pref("browser.aboutwelcome.enabled", false);',
+        'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
+    ]) + "\n"
+
+
+def launch_browser(port, url):
+    """Sitesi engelli bir adresi, proxy ayarlı ayrı bir tarayıcı profilinde açar."""
+    found = find_browser()
+    if not found:
+        notify("Desteklenen bir tarayıcı bulunamadı (Chrome, Chromium, Brave, Edge, Firefox).")
+        return None
+    name, cmd, kind, prof = found
+    os.makedirs(prof, exist_ok=True)
+    if kind == "chromium":
+        args = cmd + [f"--proxy-server=http://127.0.0.1:{port}",
+                      "--proxy-bypass-list=<-loopback>",
+                      f"--user-data-dir={prof}", "--no-first-run",
+                      "--no-default-browser-check", "--new-window", url]
+    else:
+        with open(os.path.join(prof, "user.js"), "w", encoding="utf-8") as f:
+            f.write(_firefox_prefs(port))
+        args = cmd + ["--no-remote", "--profile", prof, url]
+    print(f"[+] {url} açılıyor ({name}).")
+    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return name
+
+
 DISCORD_PROCS = ("Discord", "discord", "DiscordCanary", "DiscordPTB")
 
 
@@ -334,6 +435,8 @@ async def main():
     ap.add_argument("--port", type=int, default=8881)
     ap.add_argument("--discord", action="store_true", help="Discord'u proxy ile başlat")
     ap.add_argument("--roblox", action="store_true", help="Roblox'u (Sober) proxy ile başlat")
+    ap.add_argument("--web", metavar="ADRES",
+                    help="Adresi proxy ayarlı tarayıcıda aç (ör. https://discord.com)")
     ap.add_argument("--app", action="store_true",
                     help="Uygulama modu: Discord'u açar, Discord kapanınca proxy de kapanır")
     args = ap.parse_args()
@@ -371,6 +474,8 @@ async def main():
         launch_discord(args.port)
     if args.roblox:
         launch_roblox(args.port)
+    if args.web:
+        launch_browser(args.port, args.web)
     async with server:
         await server.serve_forever()
 

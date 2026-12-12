@@ -38,6 +38,13 @@ Terminalden: `python3 discord_bypass.py --roblox`
 > Deneysel: Sober'ın proxy ayarlarına uyduğu henüz doğrulanmadı. Oyun sunucularına giden
 > UDP trafiği proxy'den geçmez, doğrudan gider.
 
+### Web siteleri (discord.com, roblox.com)
+Arayüzdeki **Tarayıcıda aç** düğmeleri siteyi proxy ayarlı, **ayrı bir tarayıcı profilinde** açar
+(Chrome, Chromium, Brave, Edge, Vivaldi veya Firefox; normal, Snap ve Flatpak kurulumlar desteklenir).
+Ayrı profil gerekli: tarayıcı zaten açıksa proxy ayarı yok sayılır. Bu profilde bir kez giriş yapmanız yeterli,
+oturumunuz sonraki açılışlarda hatırlanır.
+Terminalden: `python3 discord_bypass.py --web https://discord.com/app`
+
 ## macOS / Linux (terminalden)
 ```
 python3 discord_bypass.py --discord
