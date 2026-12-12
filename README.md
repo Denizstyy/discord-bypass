@@ -29,6 +29,15 @@ indirip kendini yeniden başlatır (Discord'un bağlantısı kesilmez). Arayüzd
 Güncelleme, DNS engeline takılmamak için uygulamanın kendi proxy'si üzerinden yapılır.
 Kaldırmak için: `~/discord-bypass/linux_kur.sh --kaldir`
 
+### Roblox (Sober)
+Linux'ta Roblox'u [Sober](https://flathub.org/apps/org.vinegarhq.Sober) ile oynuyorsanız arayüzdeki
+**Roblox'u aç (Sober)** düğmesi Sober'ı engel aşma proxy'si ayarlarıyla başlatır.
+Sober kurulu değilse: `flatpak install flathub org.vinegarhq.Sober`
+Terminalden: `python3 discord_bypass.py --roblox`
+
+> Deneysel: Sober'ın proxy ayarlarına uyduğu henüz doğrulanmadı. Oyun sunucularına giden
+> UDP trafiği proxy'den geçmez, doğrudan gider.
+
 ## macOS / Linux (terminalden)
 ```
 python3 discord_bypass.py --discord

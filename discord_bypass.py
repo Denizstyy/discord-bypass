@@ -253,6 +253,53 @@ def launch_discord(port):
     return True
 
 
+# ----------------------------------------------------- Roblox (Sober, Linux) --
+
+SOBER_ID = "org.vinegarhq.Sober"
+
+
+def sober_installed():
+    try:
+        return subprocess.run(["flatpak", "info", SOBER_ID], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+def sober_running():
+    try:
+        return subprocess.run(["pgrep", "-x", "sober"], stdout=subprocess.DEVNULL).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+def kill_sober():
+    subprocess.run(["flatpak", "kill", SOBER_ID], stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+
+def launch_roblox(port):
+    """Roblox'u Sober ile, proxy ortam değişkenleri verilerek başlatır.
+
+    Sober'ın içindeki Roblox istemcisi bu değişkenlere uyarsa web/API trafiği
+    proxy'den geçer (DoH + ClientHello parçalama). Oyun sunucularına giden UDP
+    trafiği doğrudan gider.
+    """
+    if not sober_installed():
+        notify("Sober bulunamadı. Kurun: flatpak install flathub org.vinegarhq.Sober")
+        return False
+    url = f"http://127.0.0.1:{port}"
+    env = []
+    for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        env.append(f"--env={k}={url}")
+    env += ["--env=no_proxy=localhost,127.0.0.1", "--env=NO_PROXY=localhost,127.0.0.1"]
+    print("[+] Roblox (Sober) açılıyor.")
+    subprocess.Popen(["flatpak", "run", *env, SOBER_ID],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return True
+
+
 DISCORD_PROCS = ("Discord", "discord", "DiscordCanary", "DiscordPTB")
 
 
@@ -286,6 +333,7 @@ async def main():
     ap = argparse.ArgumentParser(description="Discord engel aşma proxy'si")
     ap.add_argument("--port", type=int, default=8881)
     ap.add_argument("--discord", action="store_true", help="Discord'u proxy ile başlat")
+    ap.add_argument("--roblox", action="store_true", help="Roblox'u (Sober) proxy ile başlat")
     ap.add_argument("--app", action="store_true",
                     help="Uygulama modu: Discord'u açar, Discord kapanınca proxy de kapanır")
     args = ap.parse_args()
@@ -321,6 +369,8 @@ async def main():
     print("    Kapatmak için Ctrl+C.")
     if args.discord:
         launch_discord(args.port)
+    if args.roblox:
+        launch_roblox(args.port)
     async with server:
         await server.serve_forever()
 

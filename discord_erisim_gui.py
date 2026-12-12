@@ -196,7 +196,7 @@ class App:
 
         root.title("Discord Erişim")
         root.configure(bg=BG)
-        root.geometry("420x600")
+        root.geometry("420x640")
         root.minsize(380, 500)
         icon_path = os.path.join(DIR, "icons", "discord-erisim.png")
         if os.path.exists(icon_path):
@@ -262,7 +262,13 @@ class App:
                                      activeforeground=YELLOW, relief="solid", bd=1,
                                      highlightbackground=YELLOW, font=("Sans", 10, "bold"),
                                      cursor="hand2")
-        self.discord_btn.pack(fill="x", padx=16, pady=(0, 16))
+        self.discord_btn.pack(fill="x", padx=16, pady=(0, 8))
+        self.roblox_btn = tk.Button(card, text="Roblox'u aç (Sober)", command=self.open_roblox,
+                                    bg=PANEL, fg=YELLOW, activebackground=BG,
+                                    activeforeground=YELLOW, relief="solid", bd=1,
+                                    highlightbackground=YELLOW, font=("Sans", 10, "bold"),
+                                    cursor="hand2")
+        self.roblox_btn.pack(fill="x", padx=16, pady=(0, 16))
 
         # Ayarlar
         opts = tk.Frame(r, bg=BG)
@@ -327,15 +333,17 @@ class App:
             self.dot.itemconfig(self.dot_id, fill=GREEN)
             self.status_lbl.config(text="Engel aşma açık")
             self.detail_lbl.config(text=f"Proxy: 127.0.0.1:{port}\n"
-                                        "Discord'u bu uygulamadan açın.")
+                                        "Discord ve Roblox'u bu uygulamadan açın.")
             self.main_btn.config(text="Durdur")
             self.discord_btn.config(state="normal")
+            self.roblox_btn.config(state="normal")
         else:
             self.dot.itemconfig(self.dot_id, fill=RED)
             self.status_lbl.config(text="Engel aşma kapalı")
             self.detail_lbl.config(text="Başlatınca Discord engelsiz açılır.\n ")
             self.main_btn.config(text="Başlat")
             self.discord_btn.config(state="disabled")
+            self.roblox_btn.config(state="disabled")
 
     def save_opts(self):
         for k, v in self.vars.items():
@@ -363,8 +371,8 @@ class App:
 
     def toggle(self):
         if self.proxy.running:
-            if core.discord_running() and not messagebox.askyesno(
-                    "Discord Erişim", "Discord açık. Durdurursan Discord'un bağlantısı kesilir.\n"
+            if self.apps_running() and not messagebox.askyesno(
+                    "Discord Erişim", f"{self.apps_running()} açık. Durdurursan bağlantısı kesilir.\n"
                                       "Yine de durdurulsun mu?"):
                 return
             self.stop()
@@ -380,6 +388,30 @@ class App:
             self.root.after(1200, self._launch)
         else:
             self._launch()
+
+    def apps_running(self):
+        names = []
+        if core.discord_running():
+            names.append("Discord")
+        if core.sober_running():
+            names.append("Roblox")
+        return " ve ".join(names)
+
+    def open_roblox(self):
+        if not self.proxy.running:
+            return
+        if core.sober_running():
+            self.log("Açık Roblox kapatılıp engel aşmayla yeniden açılıyor.")
+            core.kill_sober()
+            self.root.after(1500, self._launch_roblox)
+        else:
+            self._launch_roblox()
+
+    def _launch_roblox(self):
+        if core.launch_roblox(self.settings["port"]):
+            self.log("Roblox (Sober) açılıyor.")
+        else:
+            self.log("Sober bulunamadı. Kurmak için: flatpak install flathub org.vinegarhq.Sober")
 
     def _launch(self):
         if core.launch_discord(self.settings["port"]):
@@ -427,11 +459,12 @@ class App:
         os.execv(sys.executable, args)
 
     def on_close(self):
-        if self.proxy.running and core.discord_running():
+        running = self.apps_running() if self.proxy.running else ""
+        if running:
             if not messagebox.askyesno(
                     "Discord Erişim",
-                    "Discord açık. Pencereyi kapatırsan engel aşma durur ve\n"
-                    "Discord'un bağlantısı kesilir. Kapatılsın mı?"):
+                    f"{running} açık. Pencereyi kapatırsan engel aşma durur ve\n"
+                    "bağlantısı kesilir. Kapatılsın mı?"):
                 return
         self.proxy.stop()
         self.root.destroy()
