@@ -62,4 +62,16 @@
     <string name="st_none">Parçalama yok (yalnızca şifreli DNS)</string>
     <string name="update_title">Yeni sürüm hazır: %1$s</string>
     <string name="update_sub">İndirmek için dokunun, sonra açıp yükleyin. Ayarlarınız korunur.</string>
+    <string name="update_tap">Yüklemek için dokunun. Ayarlarınız korunur.</string>
+    <string name="update_need_perm">Kendiliğinden güncellenmesi için dokunun ve bu uygulamaya yükleme izni verin. Bir kere yeterli.</string>
+    <string name="update_installing">Yeni sürüm yükleniyor: %1$s</string>
+    <string name="update_installing_sub">Android onay isterse "Güncelle"ye dokunun. VPN birkaç saniye kesilir, sonra kendiliğinden açılır.</string>
+    <string name="update_key_changed">Bu sürüm farklı bir anahtarla imzalı. Uygulamayı bir kere kaldırıp yenisini kurun; sonraki güncellemeler kendiliğinden yüklenir. Dokunun: indir.</string>
+    <string name="update_failed">İndirilemedi. Tekrar denemek için dokunun.</string>
+    <string name="auto_update">Güncellemeleri otomatik yükle</string>
+    <string name="update_channel">Güncellemeler</string>
+    <string name="update_ready_title">Discord Erişim güncellemesi hazır</string>
+    <string name="update_ready_text">Yüklemek için dokunun.</string>
+    <string name="update_perm_title">Discord Erişim güncellenemedi</string>
+    <string name="update_perm_text">Kendiliğinden güncellenmesi için uygulamayı açıp yükleme iznini verin.</string>
 </resources>

@@ -25,7 +25,13 @@ Android'de kod değiştiğinde `android/app/build.gradle.kts` içindeki `version
 `versionName` yükseltilir: main'e her push GitHub Actions'ta `v{versionName}` sürümünü yayınlar,
 uygulama da yeni sürümü buradan bulur.
 
+## İmza anahtarı
+Android APK'sı her sürümde aynı anahtarla imzalanmalı (GitHub gizli değişkeni `ANDROID_KEYSTORE`,
+base64 PKCS12, parola ve takma ad `discorderisim`). Anahtar yoksa iş akışı sürüm yayınlamaz.
+Anahtarı değiştirmek, telefonlardaki uygulamanın kendini güncelleyememesi demektir.
+
 ## Güncelleme yolu
 - Linux arayüzü kendini `git pull` ile günceller; sistem modu root zamanlayıcıyla
   (`discord-erisim-guncelle.timer`) kendini günceller. Kullanıcıdan yeniden kurulum istenmez.
-- Android uygulaması GitHub'daki son sürümü denetler ve indirme kutusu gösterir.
+- Android uygulaması (2.5+) 6 saatte bir son sürümü indirip paket yükleyiciyle kurar
+  (`Updater.kt`, `UpdateJob.kt`, `UpdateReceiver.kt`).

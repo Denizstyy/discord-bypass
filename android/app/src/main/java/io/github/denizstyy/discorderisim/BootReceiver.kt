@@ -16,7 +16,11 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Unit
             else -> return
         }
-        if (!Prefs.autostart(ctx)) return
+        Updater.schedule(ctx)
+        val afterUpdate = intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Prefs.restartAfterUpdate(ctx)
+        if (afterUpdate) Prefs.setRestartAfterUpdate(ctx, false)
+        // Güncellemeden önce VPN açıktıysa, "açılışta başlat" kapalı olsa da yeniden aç
+        if (!Prefs.autostart(ctx) && !afterUpdate) return
         if (BypassVpnService.state == VpnState.RUNNING) return
         if (VpnService.prepare(ctx) != null) return  // izin yok: kullanıcı uygulamadan başlatmalı
         try {

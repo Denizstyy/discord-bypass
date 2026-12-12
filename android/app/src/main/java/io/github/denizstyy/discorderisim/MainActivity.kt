@@ -24,6 +24,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_AUTOSTART = "autostart"
+        /** Güncelleme onayı ekranı doğrudan açılabilsin diye: uygulama önde mi? */
+        @Volatile var visible = false
         private const val REQ_VPN = 10
     }
 
@@ -87,6 +89,15 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.web_discord).setOnClickListener { openUrl("https://discord.com/app") }
         findViewById<Button>(R.id.web_roblox).setOnClickListener { openUrl("https://www.roblox.com") }
 
+        Updater.schedule(this)
+        findViewById<Switch>(R.id.auto_update).apply {
+            isChecked = Prefs.autoUpdate(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setAutoUpdate(this@MainActivity, on)
+                if (on) checkUpdate()
+            }
+        }
+
         val auto = findViewById<Switch>(R.id.autostart)
         auto.isChecked = Prefs.autostart(this)
         auto.setOnCheckedChangeListener { _, on ->
@@ -144,6 +155,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        visible = true
         checkUpdate()
         BypassVpnService.listener = { render() }
         render()
@@ -151,6 +163,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        visible = false
         BypassVpnService.listener = null
         ticker.removeCallbacks(tick)
         super.onStop()
@@ -227,15 +240,49 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun checkUpdate() {
+    /** Yeni sürüm: izin varsa kendiliğinden kurar, yoksa ana ekranda ne yapılacağını söyler. */
+    private fun checkUpdate(userTap: Boolean = false) {
         val banner = findViewById<View>(R.id.update_banner)
+        val title = findViewById<TextView>(R.id.update_title)
+        val sub = findViewById<TextView>(R.id.update_sub)
+        fun show(t: String, s: Int, tap: () -> Unit) {
+            title.text = t
+            sub.setText(s)
+            banner.visibility = View.VISIBLE
+            banner.setOnClickListener { tap() }
+        }
         Thread {
             val v = Updater.newerVersion(this) ?: return@Thread
+            val auto = Prefs.autoUpdate(this) || userTap
+            val can = Updater.canInstall(this)
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                findViewById<TextView>(R.id.update_title).text = getString(R.string.update_title, v)
-                banner.visibility = View.VISIBLE
-                banner.setOnClickListener { openUrl(Updater.APK_URL) }
+                when {
+                    !can -> show(getString(R.string.update_title, v), R.string.update_need_perm) {
+                        try { startActivity(Updater.permissionIntent(this)) }
+                        catch (_: ActivityNotFoundException) { openUrl(Updater.APK_URL) }
+                    }
+                    !auto -> show(getString(R.string.update_title, v), R.string.update_tap) {
+                        checkUpdate(userTap = true)
+                    }
+                    else -> show(getString(R.string.update_installing, v), R.string.update_installing_sub) {}
+                }
+            }
+            if (!can || !auto) return@Thread
+            val r = Updater.update(applicationContext)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                when (r) {
+                    Updater.Result.KEY_CHANGED -> show(getString(R.string.update_title, v), R.string.update_key_changed) {
+                        openUrl(Updater.APK_URL)
+                    }
+                    Updater.Result.FAILED -> show(getString(R.string.update_title, v), R.string.update_failed) {
+                        checkUpdate(userTap = true)
+                    }
+                    Updater.Result.NONE -> { banner.visibility = View.GONE }
+                    else -> {}
+                }
+                Unit
             }
         }.start()
     }

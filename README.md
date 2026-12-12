@@ -89,8 +89,13 @@ python3 discord_bypass.py --discord
 `android/` klasöründe Kotlin ile yazılmış bir uygulama var. Aynı yöntemi (DoH + ClientHello parçalama) telefonda uygular.
 Tüm telefona şifreli DNS ve engel aşma uygular. Wi-Fi'da da mobil veride de çalışır, root gerektirmez.
 
-**APK'yı almak:** Depoya her push'ta GitHub Actions APK'yı derler (Actions → "Android APK" → Artifacts).
-`v1.0` gibi bir etiket atınca APK, Releases sayfasına da eklenir.
+**APK'yı almak:** [Son sürümü indirin](https://github.com/Denizstyy/discord-bypass/releases/latest/download/DiscordErisim.apk).
+GitHub Actions her sürümü aynı anahtarla imzalayıp Releases sayfasına koyar.
+
+**Otomatik güncelleme (2.5):** Uygulama 6 saatte bir yeni sürüme bakar, varsa indirip kurar; VPN açıksa
+kurulumdan sonra kendiliğinden yeniden açılır. İlk seferde Android "bilinmeyen uygulamaları yükleme"
+iznini ister; Android 12 ve üzerinde sonraki güncellemeler soru sormadan yüklenir. Uygulamadaki
+"Güncellemeleri otomatik yükle" anahtarıyla kapatılabilir.
 
 **Kendiniz derlemek:** `android/` klasörünü Android Studio ile açıp Run deyin ya da:
 ```
