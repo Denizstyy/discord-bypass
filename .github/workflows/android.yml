@@ -28,6 +28,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Sabit anahtar: Settings → Secrets → Actions → ANDROID_KEYSTORE (base64 PKCS12)
       - name: İmza anahtarını hazırla
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
