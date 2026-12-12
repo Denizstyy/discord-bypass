@@ -31,7 +31,9 @@ object TlsFragment {
 
     fun plan(data: ByteArray, length: Int, host: String?, strategy: Strategy): List<ByteArray> {
         val whole = data.copyOf(length)
-        if (strategy == Strategy.NONE || length < 6 || data[0] != 0x16.toByte()) return listOf(whole)
+        if (strategy == Strategy.NONE) return listOf(whole)
+        httpSplit(whole)?.let { return it }
+        if (length < 6 || data[0] != 0x16.toByte()) return listOf(whole)
         val recLen = ((data[3].toInt() and 0xff) shl 8) or (data[4].toInt() and 0xff)
         if (length < 5 + recLen) return listOf(whole)
         val payload = data.copyOfRange(5, 5 + recLen)
@@ -57,6 +59,20 @@ object TlsFragment {
             Strategy.NONE -> listOf(whole)
         }
         return if (rest.isNotEmpty()) out + listOf(rest) else out
+    }
+
+    private val HTTP_METHODS = listOf("GET ", "POST ", "HEAD ", "PUT ", "DELETE ", "OPTIONS ", "PATCH ")
+
+    /** Düz HTTP isteği: "Host:" başlığındaki alan adının ortasından iki TCP parçasına böl. */
+    internal fun httpSplit(b: ByteArray): List<ByteArray>? {
+        val head = String(b, 0, minOf(b.size, 4096), Charsets.ISO_8859_1)
+        if (HTTP_METHODS.none { head.startsWith(it) }) return null
+        val i = head.indexOf("\r\nhost:", ignoreCase = true)
+        if (i < 0) return segments(b, listOf(1))
+        var start = i + 7
+        while (start < head.length && head[start] == ' ') start++
+        val end = head.indexOf("\r\n", start).let { if (it < 0) head.length else it }
+        return segments(b, listOf(start + maxOf(1, (end - start) / 2)))
     }
 
     /** Bölme noktaları: başlangıçtan hemen sonra + SNI alan adının içinde. */

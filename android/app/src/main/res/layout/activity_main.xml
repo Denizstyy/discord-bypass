@@ -49,6 +49,37 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Yeni sürüm varsa: indirme kutusu -->
+        <LinearLayout
+            android:id="@+id/update_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/panel"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/update_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/update_sub"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- Durum kutusu: logodaki üç çubuk durumun kendisi. Dokununca açar/kapatır. -->
         <LinearLayout
             android:id="@+id/tile"

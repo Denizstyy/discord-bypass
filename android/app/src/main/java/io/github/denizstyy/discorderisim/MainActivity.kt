@@ -144,6 +144,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        checkUpdate()
         BypassVpnService.listener = { render() }
         render()
         ticker.post(tick)
@@ -224,5 +225,18 @@ class MainActivity : Activity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 11)
         }
+    }
+
+    private fun checkUpdate() {
+        val banner = findViewById<View>(R.id.update_banner)
+        Thread {
+            val v = Updater.newerVersion(this) ?: return@Thread
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                findViewById<TextView>(R.id.update_title).text = getString(R.string.update_title, v)
+                banner.visibility = View.VISIBLE
+                banner.setOnClickListener { openUrl(Updater.APK_URL) }
+            }
+        }.start()
     }
 }

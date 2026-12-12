@@ -140,11 +140,22 @@ class SocksServer(
             // İlk veri: TLS ClientHello ise parçala. Uygulama önce sunucunun
             // konuşmasını bekliyorsa (ör. SMTP) kısa süre sonra beklemeyi bırak.
             val buf = ByteArray(16384)
-            val n = if (port in SERVER_FIRST_PORTS) 0 else {
+            var n = if (port in SERVER_FIRST_PORTS) 0 else {
                 c.soTimeout = 1_500
                 try { cIn.read(buf) } catch (e: SocketTimeoutException) { 0 }
             }
             if (n < 0) return
+            // ClientHello birden çok parçada geldiyse kaydın tamamını bekle; yarım kayıt
+            // bölünemez ve alan adı DPI'a açık gider (yeni tarayıcılarda ~2 KB)
+            if (n >= 5 && buf[0] == 0x16.toByte()) {
+                val need = 5 + (((buf[3].toInt() and 0xff) shl 8) or (buf[4].toInt() and 0xff))
+                c.soTimeout = 2_000
+                while (n < need && need <= buf.size) {
+                    val m = try { cIn.read(buf, n, need - n) } catch (e: SocketTimeoutException) { -1 }
+                    if (m <= 0) break
+                    n += m
+                }
+            }
             if (n > 0) {
                 val pieces = TlsFragment.plan(buf, n, Sni.parse(buf, n) ?: host, strategy())
                 for (piece in pieces) {

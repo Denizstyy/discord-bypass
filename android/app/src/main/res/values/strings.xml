@@ -60,4 +60,6 @@
     <string name="st_tcp">TCP segmenti bölme</string>
     <string name="st_mixed">Karma (en agresif)</string>
     <string name="st_none">Parçalama yok (yalnızca şifreli DNS)</string>
+    <string name="update_title">Yeni sürüm hazır: %1$s</string>
+    <string name="update_sub">İndirmek için dokunun, sonra açıp yükleyin. Ayarlarınız korunur.</string>
 </resources>
