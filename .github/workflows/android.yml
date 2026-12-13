@@ -3,7 +3,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/scripts/android_smoke.sh"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -55,16 +55,64 @@ jobs:
           name: DiscordErisim-apk
           path: DiscordErisim.apk
 
+      - name: Anahtar var mı
+        id: key
+        run: |
+          echo "has_key=${{ env.ANDROID_KEYSTORE_FILE != '' }}" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+    outputs:
+      version: ${{ steps.key.outputs.version }}
+      has_key: ${{ steps.key.outputs.has_key }}
+
+  # Çöken bir sürüm yayınlanmasın: APK emülatörde açılıp çalıştığı denetlenir.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DiscordErisim-apk
+      - name: KVM'yi aç
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde aç
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/android_smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-sonucu
+          path: |
+            ekran.png
+            crash.txt
+            log.txt
+
+  release:
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    # Yalnızca sabit anahtarla imzalı APK yayınlanır: farklı anahtarla imzalı bir sürüm
+    # telefondakinin üstüne kurulamaz ve kendiliğinden güncellemeyi bozar.
+    if: needs.build.outputs.has_key == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DiscordErisim-apk
       # Sitedeki "releases/latest/download/DiscordErisim.apk" bağlantısı bu sürümü gösterir.
       # main'e her push'ta APK, uygulamanın versionName'iyle (ör. v2.1) yayınlanır/güncellenir.
       - name: Sürüm yayınla
-        # Yalnızca sabit anahtarla imzalı APK yayınlanır: farklı anahtarla imzalı bir sürüm
-        # telefondakinin üstüne kurulamaz ve kendiliğinden güncellemeyi bozar.
-        if: env.ANDROID_KEYSTORE_FILE != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION }}
-          name: Discord Erişim ${{ env.VERSION }}
+          tag_name: v${{ needs.build.outputs.version }}
+          name: Discord Erişim ${{ needs.build.outputs.version }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           overwrite_files: true
