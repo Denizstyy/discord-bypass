@@ -203,13 +203,17 @@ object Updater {
     fun schedule(ctx: Context) {
         val js = ctx.getSystemService(JobScheduler::class.java) ?: return
         if (js.getPendingJob(JOB_ID) != null) return
-        js.schedule(
-            JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(INTERVAL_MS)
-                .setPersisted(true)
-                .build()
-        )
+        // Zamanlanamazsa uygulama yine açılsın; güncelleme ana ekrandan da denetlenir
+        try {
+            js.schedule(
+                JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJob::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(INTERVAL_MS)
+                    .setPersisted(true)
+                    .build()
+            )
+        } catch (_: Exception) {
+        }
     }
 
     // ------------------------------------------------------------- bildirimler --
