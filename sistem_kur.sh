@@ -7,6 +7,7 @@
 #   sudo bash sistem_kur.sh --ac       -> yeniden aç
 #   sudo bash sistem_kur.sh --kaldir   -> tamamen kaldır
 #   sudo bash sistem_kur.sh --yenile   -> dosyaları yenile, açık/kapalı durumunu değiştirme
+#   sudo bash sistem_kur.sh --reklam acik|kapali -> reklam engelleyici (varsayılan: açık)
 #
 # Kurulumdan sonra sistem modu GitHub'dan kendiliğinden güncellenir (sistem_guncelle.sh,
 # 6 saatte bir); tekrar kurmak ya da şifre girmek gerekmez.
@@ -51,6 +52,16 @@ case "$1" in
         if [ "$2" = hepsi ]; then echo "Mod: engelli tüm siteler."
         else echo "Mod: yalnızca Discord, Roblox ve listedeki siteler."; fi
         exit 0 ;;
+    --reklam)
+        case "$2" in acik|kapali) ;; *) echo "Kullanım: --reklam acik|kapali"; exit 1 ;; esac
+        install -d "$CONF_DIR"
+        echo "$2" > "$CONF_DIR/reklam"
+        if systemctl is-active --quiet discord-erisim; then
+            systemctl restart discord-erisim
+        fi
+        if [ "$2" = acik ]; then echo "Reklam engelleyici açıldı."
+        else echo "Reklam engelleyici kapatıldı."; fi
+        exit 0 ;;
     --kaldir)
         systemctl disable --now discord-erisim discord-erisim-guncelle.timer 2>/dev/null || true
         rm -f "$UNIT" "$UPD_SERVICE" "$UPD_TIMER" "$POLKIT_RULE"
@@ -58,7 +69,7 @@ case "$1" in
         if [ -f "$DEST/discord_sistem.py" ]; then
             /usr/bin/python3 "$DEST/discord_sistem.py" --temizle || true
         fi
-        rm -rf "$DEST"
+        rm -rf "$DEST" /var/lib/discord-erisim
         echo "Sistem genelinde engel aşma kaldırıldı. ($CONF_DIR/alanlar.txt bırakıldı.)"
         exit 0 ;;
 esac
@@ -94,6 +105,8 @@ fi
 install -d "$CONF_DIR"
 if [ -n "$MODE_ARG" ]; then echo "$MODE_ARG" > "$CONF_DIR/mod"
 elif [ ! -f "$CONF_DIR/mod" ]; then echo hepsi > "$CONF_DIR/mod"; fi
+[ -f "$CONF_DIR/reklam" ] || echo acik > "$CONF_DIR/reklam"
+install -d /var/lib/discord-erisim
 if [ ! -f "$CONF_DIR/alanlar.txt" ]; then
     cat > "$CONF_DIR/alanlar.txt" <<'EOF'
 # "liste" modunda engeli aşılacak ek alan adları (her satıra bir tane; alt alan adları dahil).

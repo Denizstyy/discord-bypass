@@ -33,6 +33,7 @@ DEFAULTS = {
     "auto_update": True,      # güncellemeleri otomatik indir
     "tray": True,             # üst çubukta (panelde) simge göster
     "theme": "sistem",        # sistem | acik | koyu
+    "adblock": True,          # reklam ve izleme sunucularını engelle
 }
 # Geçici engel aşma açıkken panel simgesi görsün diye bırakılan işaret dosyası
 LOCAL_MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or CONFIG_DIR,
@@ -242,6 +243,15 @@ def system_state():
         return "yok"
     r = subprocess.run(["systemctl", "is-active", "--quiet", SERVICE])
     return "acik" if r.returncode == 0 else "kapali"
+
+
+def system_adblock():
+    """Sistem modunda reklam engelleyici açık mı? (varsayılan: açık)"""
+    try:
+        with open("/etc/discord-erisim/reklam", encoding="utf-8") as f:
+            return f.read().strip() != "kapali"
+    except OSError:
+        return True
 
 
 def system_enabled():
@@ -674,6 +684,8 @@ class App:
                 self.icon = None
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
+        if self.settings["adblock"]:
+            core.enable_adblock()  # geçici engel aşmada (yerel proxy) da reklam engellensin
         self.app_icons = {}
         for app in ("discord", "roblox"):
             path = find_app_icon(app)
@@ -749,6 +761,9 @@ class App:
             self.sys_frame, "Engelli tüm siteler",
             "Kapalıyken yalnızca Discord ve Roblox", system_mode() == "hepsi",
             self.system_mode_changed)
+        self.ad_sw, _ = self.switch_row(
+            self.sys_frame if system_mode_supported() else outer, "Reklamları engelle",
+            "Reklam ve izleme sunucuları açılmaz", self.ad_value(), self.adblock_changed)
         self.sys_update_btn = Btn(self.sys_frame, "Son bir kez güncelle, sonra hep kendisi güncellesin",
                                   self.system_update,
                                   "primary", height=36, font=self.fonts["body_b"])
@@ -849,6 +864,23 @@ class App:
             pass
         self.root.after(150, self.process_events)
 
+    def ad_value(self):
+        if system_mode_supported() and self.sys_state != "yok":
+            return system_adblock()
+        return self.settings["adblock"]
+
+    def adblock_changed(self, value):
+        self.save_opt("adblock", value)
+        if value:
+            core.enable_adblock()
+        else:
+            core.disable_adblock()
+        if system_mode_supported() and self.sys_state != "yok" and system_adblock() != value:
+            self.run_system(("--reklam", "acik" if value else "kapali"),
+                            "Reklam engelleyici " + ("açılıyor…" if value else "kapatılıyor…"))
+        else:
+            self.log("Reklam engelleyici " + ("açık." if value else "kapalı."))
+
     def show_more(self, open_):
         self.more_open = open_
         self.more_lbl.config(text="Ayarlar")
@@ -938,6 +970,7 @@ class App:
             self.sys_state = system_state()
             mode_all = system_mode() == "hepsi"
             self.sys_all_sw.set(mode_all)
+            self.ad_sw.set(self.ad_value())
             if self.sys_state == "acik":
                 what = "Engelli siteler ve uygulamalar" if mode_all else "Discord ve Roblox"
                 self.tile.show("on", "Açık", f"{what} açılır. Bilgisayar açılınca "

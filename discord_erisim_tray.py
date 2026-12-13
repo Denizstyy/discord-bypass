@@ -98,6 +98,10 @@ class Tray:
         self.status_item = self._item("", None)
         self.status_item.set_sensitive(False)
         self.toggle_item = self._item("", self.toggle)
+        self._syncing = False
+        self.ad_item = Gtk.CheckMenuItem(label="Reklamları engelle")
+        self.ad_item.connect("toggled", self.ad_toggled)
+        self.menu.append(self.ad_item)
         self.menu.append(Gtk.SeparatorMenuItem())
         self.app_items = [
             self._item("Discord'u aç", self.open_discord),
@@ -152,9 +156,25 @@ class Tray:
             return st
         return "gecici" if local_running() else "yok"
 
+    def sync_adblock(self):
+        installed = gui.system_mode_supported() and gui.system_state() != "yok"
+        self.ad_item.set_visible(installed)
+        if installed and self.ad_item.get_active() != gui.system_adblock():
+            self._syncing = True
+            self.ad_item.set_active(gui.system_adblock())
+            self._syncing = False
+
+    def ad_toggled(self, item):
+        if self._syncing or self.busy:
+            return
+        on = item.get_active()
+        self.run_root(("--reklam", "acik" if on else "kapali"),
+                      "Reklam engelleyici " + ("açılıyor…" if on else "kapatılıyor…"))
+
     def refresh(self):
         if self.busy:
             return True
+        self.sync_adblock()
         st = self.current()
         if st == self.state:
             return True

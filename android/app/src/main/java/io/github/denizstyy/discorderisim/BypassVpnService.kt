@@ -101,7 +101,13 @@ class BypassVpnService : VpnService() {
     private fun startTunnel() {
         try {
             val app = applicationContext
-            val s = SocksServer(protectTcp = { protect(it) }, protectUdp = { protect(it) }, strategy = { Prefs.strategy(app) })
+            if (Prefs.adblock(app)) AdBlock.prepareAsync(app)
+            val s = SocksServer(
+                protectTcp = { protect(it) }, protectUdp = { protect(it) },
+                strategy = { Prefs.strategy(app) },
+                // Reklam engelleyici açıksa reklam sunucuları hiç çözülmez
+                dns = { q -> (if (Prefs.adblock(app)) AdBlock.answer(q) else null) ?: Doh.forward(q) },
+            )
             val port = s.start(1080)
             socks = s
 

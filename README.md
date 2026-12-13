@@ -116,6 +116,15 @@ Bildirim panelindeki "Erişim" kutucuğuyla açılıp kapatılabilir.
 
 Repoyu klonlarken alt modülleri de alın: `git clone --recursive …` (ya da `git submodule update --init --recursive`).
 
+## Reklam engelleyici
+Bilgisayarda (sistem modu ve geçici mod) ve Android'de reklam ve izleme sunucuları engellenir
+(varsayılan: açık). Liste [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (~87.000 alan adı),
+günde bir kendiliğinden yenilenir. Bu adlar için DNS "böyle bir alan adı yok" der, yerel proxy de
+bağlantıyı reddeder; reklam hiç yüklenmez. Discord, Roblox ve GitHub asla engellenmez.
+Kapatmak: arayüzde ya da panel simgesinde "Reklamları engelle", Android'de aynı adlı anahtar,
+terminalden `sudo bash sistem_kur.sh --reklam kapali`. Yerel proxy için `--reklam` seçeneği.
+YouTube'un kendi videolarının içindeki reklamlar aynı sunucudan geldiği için bu yöntemle engellenemez.
+
 ## Notlar
 - **Sesli sohbet** UDP kullanır ve bu proxy'den geçmez. Mesajlaşma çalışıp ses çalışmıyorsa
   ses bölgesi ayarını değiştirin veya bunun yerine GoodbyeDPI/zapret gibi sistem geneli araçları kullanın.

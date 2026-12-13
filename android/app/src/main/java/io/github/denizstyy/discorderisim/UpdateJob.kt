@@ -7,8 +7,10 @@ import android.content.Intent
 /** 6 saatte bir çalışır: yeni sürüm varsa indirip kurar. */
 class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        if (!Prefs.autoUpdate(this)) return false
         Thread {
+            // Reklam listesini de günde bir yenile
+            if (Prefs.adblock(this)) AdBlock.prepare(applicationContext)
+            if (!Prefs.autoUpdate(this)) { jobFinished(params, false); return@Thread }
             val r = Updater.update(applicationContext)
             val v = Updater.cachedVersion()
             if (r == Updater.Result.NEED_PERMISSION && v != null && Prefs.permNotified(this) != v) {

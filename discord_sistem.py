@@ -27,6 +27,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +40,9 @@ DNS_PORT = 15353
 TP_PORT = 18882
 SET_TIMEOUT = "12h"
 DOMAINS_FILE = "/etc/discord-erisim/alanlar.txt"
-MODE_FILE = "/etc/discord-erisim/mod"   # "hepsi" (varsayılan) ya da "liste"
+MODE_FILE = "/etc/discord-erisim/mod"
+ADBLOCK_FILE = "/etc/discord-erisim/reklam"          # "acik" (varsayılan) ya da "kapali"
+ADBLOCK_LIST = "/var/lib/discord-erisim/reklam.txt"   # "hepsi" (varsayılan) ya da "liste"
 LOCAL_NETS = ("0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, "
               "172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4")
 LOCAL_NETS6 = "::/127, fc00::/7, fe80::/10, ff00::/8"
@@ -74,6 +77,28 @@ def load_mode():
             return "liste" if f.read().strip() == "liste" else "hepsi"
     except FileNotFoundError:
         return "hepsi"
+
+
+def load_adblock():
+    """Reklam engelleyici açıksa AdBlock örneği, değilse None."""
+    try:
+        with open(ADBLOCK_FILE, encoding="utf-8") as f:
+            if f.read().strip() == "kapali":
+                return None
+    except OSError:
+        pass
+    return core.AdBlock(ADBLOCK_LIST)
+
+
+def adblock_refresher(adblock):
+    """Listeyi açılışta ve günde bir yeniler (ayrı iş parçacığı)."""
+    def run():
+        time.sleep(5)  # önce DNS ve proxy çalışır hale gelsin
+        while True:
+            if adblock.refresh():
+                log(f"Reklam engelleyici: {len(adblock.names)} alan adı.")
+            time.sleep(6 * 3600)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def nft_rules(mode="hepsi", ipv6=True):
@@ -223,6 +248,12 @@ def empty_answer(q, q_end):
     return q[:2] + struct.pack("!HHHHH", flags, 1, 0, 0, 0) + q[12:q_end]
 
 
+def nxdomain(q, q_end):
+    """"Böyle bir alan adı yok": reklam sunucusu hiç çözülmez."""
+    flags = 0x8183 | (struct.unpack_from("!H", q, 2)[0] & 0x0100)
+    return q[:2] + struct.pack("!HHHHH", flags, 1, 0, 0, 0) + q[12:q_end]
+
+
 def servfail(q):
     return q[:2] + struct.pack("!HHHHH", 0x8182, 0, 0, 0, 0)
 
@@ -311,8 +342,9 @@ class Upstream:
 # ------------------------------------------------------------------ DNS sunucusu --
 
 class DNSServer(asyncio.DatagramProtocol):
-    def __init__(self, upstream, domains, mode="hepsi"):
+    def __init__(self, upstream, domains, mode="hepsi", adblock=None):
         self.up, self.domains, self.mode = upstream, domains, mode
+        self.adblock = adblock
 
     def connection_made(self, transport):
         self.transport = transport
@@ -328,6 +360,9 @@ class DNSServer(asyncio.DatagramProtocol):
         if not parsed:
             return
         name, qtype, q_end = parsed
+        if self.adblock is not None and self.adblock.blocked(name):
+            self.transport.sendto(nxdomain(q, q_end), addr)
+            return
         hit = matches(name, self.domains)
         if qtype == 28 and (hit or self.mode == "hepsi"):
             # AAAA: IPv6'yı kapat; trafik IPv4'ten gitsin ki proxy'den geçebilsin
@@ -433,6 +468,7 @@ async def handle_transparent(c_reader, c_writer):
 async def run():
     domains = load_domains()
     mode = load_mode()
+    adblock = load_adblock()
     loop = asyncio.get_running_loop()
     upstream = Upstream()
 
@@ -440,7 +476,7 @@ async def run():
     for host in ("127.0.0.1", "::1"):
         try:
             t, _ = await loop.create_datagram_endpoint(
-                lambda: DNSServer(upstream, domains, mode), local_addr=(host, DNS_PORT))
+                lambda: DNSServer(upstream, domains, mode, adblock), local_addr=(host, DNS_PORT))
             transports.append(t)
         except OSError as e:
             if host == "127.0.0.1":
@@ -452,6 +488,8 @@ async def run():
     except OSError as e:
         log(f"IPv6 proxy dinlenemedi ({e}), IPv6 web trafiğine dokunulmayacak.")
 
+    if adblock is not None:
+        adblock_refresher(adblock)
     nft_setup(mode, ipv6=len(servers) > 1)  # dinleyiciler hazır olduktan SONRA yönlendir
     if mode == "hepsi":
         log("Sistem genelinde engel aşma açık: tüm siteler.")

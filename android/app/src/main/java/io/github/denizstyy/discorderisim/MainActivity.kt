@@ -89,6 +89,14 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.web_discord).setOnClickListener { openUrl("https://discord.com/app") }
         findViewById<Button>(R.id.web_roblox).setOnClickListener { openUrl("https://www.roblox.com") }
 
+        findViewById<Switch>(R.id.adblock).apply {
+            isChecked = Prefs.adblock(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setAdblock(this@MainActivity, on)
+                if (on) AdBlock.prepareAsync(this@MainActivity)  // çalışan VPN'de hemen etkili
+            }
+        }
+
         Updater.schedule(this)
         findViewById<Switch>(R.id.auto_update).apply {
             isChecked = Prefs.autoUpdate(this@MainActivity)
@@ -222,7 +230,10 @@ class MainActivity : Activity() {
         val secs = (System.currentTimeMillis() - BypassVpnService.startedAt) / 1000
         val time = if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60)
         else "%02d:%02d".format(secs / 60, secs % 60)
-        traffic.text = getString(R.string.traffic_fmt, time, size(t.first), size(t.second))
+        val base = getString(R.string.traffic_fmt, time, size(t.first), size(t.second))
+        val ads = AdBlock.blockedCount.get()
+        traffic.text = if (Prefs.adblock(this) && ads > 0)
+            base + "\n" + getString(R.string.adblock_count, ads.toInt()) else base
     }
 
     private fun size(b: Long): String = when {

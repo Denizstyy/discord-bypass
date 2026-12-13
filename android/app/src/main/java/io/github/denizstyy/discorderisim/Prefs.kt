@@ -10,6 +10,7 @@ object Prefs {
     private const val KEY_AUTO_UPDATE = "otomatik_guncelle"
     private const val KEY_RESTART = "guncelleme_sonrasi_ac"
     private const val KEY_PERM_NOTIFIED = "izin_hatirlatildi"
+    private const val KEY_ADBLOCK = "reklam_engelle"
 
     /** Varsayılan: tüm telefon. true: yalnızca seçili uygulamalar (Discord, Roblox). */
     fun onlyDiscord(ctx: Context): Boolean =
@@ -50,6 +51,14 @@ object Prefs {
     fun setRestartAfterUpdate(ctx: Context, value: Boolean) {
         // commit: süreç güncelleme sırasında hemen sonlanabilir
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_RESTART, value).commit()
+    }
+
+    /** Reklam ve izleme sunucularını engelle (varsayılan: açık). */
+    fun adblock(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_ADBLOCK, true)
+
+    fun setAdblock(ctx: Context, value: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_ADBLOCK, value).apply()
     }
 
     fun permNotified(ctx: Context): String? =

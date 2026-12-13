@@ -30,6 +30,116 @@ import sys
 import time
 import urllib.request
 
+# ------------------------------------------------------ Reklam engelleyici --
+
+ADBLOCK_URL = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+ADBLOCK_MAX_AGE = 24 * 3600
+# Bunlar asla engellenmez: engel aşmanın ve güncellemenin kendisi bozulmasın
+ADBLOCK_NEVER = ("discord.com", "discord.gg", "discordapp.com", "discordapp.net",
+                 "discord.media", "discordcdn.com", "roblox.com", "rbxcdn.com",
+                 "github.com", "githubusercontent.com", "cloudflare-dns.com", "dns.google")
+
+
+def _parse_hosts(text):
+    """hosts biçimi ('0.0.0.0 alan.adı') ya da satır başına bir alan adı."""
+    names = set()
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        name = parts[1] if len(parts) >= 2 and parts[0] in ("0.0.0.0", "127.0.0.1") else parts[0]
+        name = name.lower().rstrip(".")
+        if "." in name and name not in ("localhost", "0.0.0.0", "local", "broadcasthost"):
+            names.add(name)
+    return names
+
+
+class AdBlock:
+    """Reklam ve izleme sunucularının listesi (StevenBlack/hosts, günde bir yenilenir).
+
+    Hem yerel proxy (CONNECT isteğini reddeder) hem sistem modu (DNS'te yok der) kullanır."""
+
+    def __init__(self, path):
+        self.path = path
+        self.names = frozenset()
+        self.blocked_count = 0
+        self.load()
+
+    def load(self):
+        try:
+            with open(self.path, encoding="utf-8", errors="ignore") as f:
+                self.names = frozenset(_parse_hosts(f.read()))
+        except OSError:
+            self.names = frozenset()
+
+    def blocked(self, name):
+        if not self.names or not name:
+            return False
+        name = name.lower().rstrip(".")
+        for keep in ADBLOCK_NEVER:
+            if name == keep or name.endswith("." + keep):
+                return False
+        labels = name.split(".")
+        for i in range(len(labels) - 1):  # kendisi ve üst alan adları (TLD hariç)
+            if ".".join(labels[i:]) in self.names:
+                self.blocked_count += 1
+                return True
+        return False
+
+    def needs_refresh(self):
+        try:
+            return time.time() - os.path.getmtime(self.path) > ADBLOCK_MAX_AGE
+        except OSError:
+            return True
+
+    def refresh(self, force=False):
+        """Listeyi indirir (gerekirse). Ağ işlemi: ayrı iş parçacığında çağırın."""
+        if not force and not self.needs_refresh():
+            return True
+        try:
+            req = urllib.request.Request(ADBLOCK_URL, headers={"User-Agent": "discord-erisim"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                text = r.read(16 * 1024 * 1024).decode("utf-8", "ignore")
+        except Exception:
+            return False
+        names = _parse_hosts(text)
+        if len(names) < 1000:  # bozuk / yarım indirme
+            return False
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        tmp = self.path + ".yeni"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("\n".join(sorted(names)))
+        os.replace(tmp, self.path)
+        self.names = frozenset(names)
+        return True
+
+
+ADBLOCK = None  # açıkken AdBlock örneği (arayüz ya da --reklam ayarlar)
+
+
+def user_cache_dir():
+    if platform.system() == "Windows":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "discord-erisim")
+
+
+def enable_adblock(path=None):
+    """Reklam engelleyiciyi açar; liste eskiyse arka planda yeniler."""
+    import threading
+    global ADBLOCK
+    ADBLOCK = AdBlock(path or os.path.join(user_cache_dir(), "reklam.txt"))
+    threading.Thread(target=ADBLOCK.refresh, daemon=True).start()
+    return ADBLOCK
+
+
+def disable_adblock():
+    global ADBLOCK
+    ADBLOCK = None
+
+
 # ---------------------------------------------------------------- DNS (DoH) --
 
 DOH_SERVERS = [
@@ -178,6 +288,10 @@ async def handle_client(c_reader, c_writer):
         header = header.replace(target.encode(), path.encode(), 1)
 
     host = host.strip("[]")
+    if ADBLOCK is not None and ADBLOCK.blocked(host):
+        c_writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+        c_writer.close()
+        return
     ip = await resolve(host)
     if not ip:
         c_writer.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n")
@@ -455,9 +569,12 @@ async def main():
     ap.add_argument("--roblox", action="store_true", help="Roblox'u (Sober) proxy ile başlat")
     ap.add_argument("--web", metavar="ADRES",
                     help="Adresi proxy ayarlı tarayıcıda aç (ör. https://discord.com)")
+    ap.add_argument("--reklam", action="store_true", help="Reklam ve izleme sunucularını engelle")
     ap.add_argument("--app", action="store_true",
                     help="Uygulama modu: Discord'u açar, Discord kapanınca proxy de kapanır")
     args = ap.parse_args()
+    if args.reklam:
+        enable_adblock()
 
     try:
         server = await asyncio.start_server(handle_client, "127.0.0.1", args.port)
