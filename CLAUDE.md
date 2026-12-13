@@ -30,6 +30,10 @@ Android APK'sı her sürümde aynı anahtarla imzalanmalı (GitHub gizli değiş
 base64 PKCS12, parola ve takma ad `discorderisim`). Anahtar yoksa iş akışı sürüm yayınlamaz.
 Anahtarı değiştirmek, telefonlardaki uygulamanın kendini güncelleyememesi demektir.
 
+## Yayından önce test
+İş akışı APK'yı emülatörde açar (`.github/scripts/android_smoke.sh`); çökerse sürüm yayınlanmaz.
+Çökme kaydı `smoke` işinin günlüğündedir (`gh api repos/Denizstyy/discord-bypass/actions/jobs/<id>/logs`).
+
 ## Güncelleme yolu
 - Linux arayüzü kendini `git pull` ile günceller; sistem modu root zamanlayıcıyla
   (`discord-erisim-guncelle.timer`) kendini günceller. Kullanıcıdan yeniden kurulum istenmez.
